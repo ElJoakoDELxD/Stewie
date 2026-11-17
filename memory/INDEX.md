@@ -19,6 +19,7 @@ Written by `memory index`, newest first; never edit it by hand.
 
 ## references
 
+- [Quarantine plan for the template, from a supervisor-tier read-only review](references/quarantine-plan-2026-11-17.md) · current · 2026-11-17
 - [Status of the 2.0.0 release-review items and the prompt audit, from six read-only checks](references/release-items-2026-11-17.md) · current · 2026-11-17
 - [5s documents before the first release, with verdicts](references/5s-documents-2026-11-16.md) · current · 2026-11-16
 - [Audits before the first release, with triage](references/release-audits-2026-11-16.md) · current · 2026-11-16
