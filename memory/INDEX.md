@@ -13,11 +13,13 @@ Written by `memory index`, newest first; never edit it by hand.
 ## open
 
 - [The header could declare the advisor's model, read from the transcript](open/header-advisor-model.md) · open · 2026-11-17 · agent
+- [Do every open item of the two release issues, in three batches](open/release-items-program.md) · open · 2026-11-17 · agent
 - [custodian.md should name the newest release tag not withdrawn](open/custodian-latest-tag.md) · open · 2026-11-16 · person
 - [Cut the first release from candidate/2.0.0](open/first-release.md) · open · 2026-11-16 · agent
 
 ## references
 
+- [Status of the 2.0.0 release-review items and the prompt audit, from six read-only checks](references/release-items-2026-11-17.md) · current · 2026-11-17
 - [5s documents before the first release, with verdicts](references/5s-documents-2026-11-16.md) · current · 2026-11-16
 - [Audits before the first release, with triage](references/release-audits-2026-11-16.md) · current · 2026-11-16
 - [Delegations](references/delegations.md) · current · 2026-10-16
