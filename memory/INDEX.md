@@ -5,6 +5,8 @@ Written by `memory index`, newest first; never edit it by hand.
 ## decisions
 
 - [Four roles by tier: worker, manager, supervisor, advisor](decisions/capable-model-use.md) · current · 2026-11-17
+- [No private agent uses the single-file memory format](decisions/no-format-1-agents.md) · current · 2026-11-17
+- [The README review is applied](decisions/readme-review-applied.md) · current · 2026-11-17
 - [A chat's file does not keep growing; 5s sorts it into memory](decisions/chat-file-bounded.md) · current · 2026-11-15
 - [A chat always names itself with a short hash, which is not a leak](decisions/chat-label.md) · current · 2026-11-15
 - [The custodian may be created on the canon, if its memory holds nothing private](decisions/custodian-on-canon.md) · current · 2026-11-15
