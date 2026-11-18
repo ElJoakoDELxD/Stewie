@@ -21,3 +21,10 @@ Agent: custodian. Started 15-11-2026.
 ## Files
 - fix/5s-documents: 16 files against candidate/2.0.0.
 - Audit findings: `memory/references/release-audits-2026-11-16.md`. Model use: `memory/decisions/capable-model-use.md`.
+
+## State at 2026-11-18
+- Branch fix/batch-1 (local, not pushed) on top of candidate/2.0.0 de1adf5: b91bee3 (single path in the procedures), bced9de (README review applied), 05b2709 (second Opus review's fixes). A third Opus review is running; nothing is pushed or opened until it returns and the person types /principal-approves.
+- Created on origin at the person's word: archive/feat/memory-graph, archive/notes/2.0.0-review, archive/review/product-1, archive/deps/egm (same commits as the originals).
+- Decisions recorded: no format-1 agents (retire the migration support, by the supervisor tier, after archive/pre-quarantine-<date>); README review applied; four worker roles by tier; merge reviews at the supervisor tier.
+- Item 8 (CONTRIBUTING split, custodian.md edit) waits for a chat that does not declare the custodian; the person will open it after batch 1 merges, using the pasted brief.
+- Next: after the third review, ask for /principal-approves, push fix/batch-1 with an explicit refspec, open the pull request into candidate/2.0.0, read its CI step by step; then batch 2 in a new chat, measured in a real session.
