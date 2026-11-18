@@ -14,6 +14,7 @@ Written by `memory index`, newest first; never edit it by hand.
 
 ## open
 
+- [guard-main may miss long git flags on main](open/guard-main-long-flags.md) · open · 2026-11-18 · agent
 - [The header could declare the advisor's model, read from the transcript](open/header-advisor-model.md) · open · 2026-11-17 · agent
 - [Do every open item of the two release issues, in three batches](open/release-items-program.md) · open · 2026-11-17 · agent
 - [custodian.md should name the newest release tag not withdrawn](open/custodian-latest-tag.md) · open · 2026-11-16 · person
