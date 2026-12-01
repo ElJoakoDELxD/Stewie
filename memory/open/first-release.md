@@ -1,6 +1,7 @@
 ---
 title: Cut the first release from candidate/2.0.0
-status: open
+status: dropped
+closed: 2026-12-01
 owner: agent
 opened: 2026-11-16
 source: .claude/agents/custodian.md
@@ -15,3 +16,5 @@ Steps, from `.claude/agents/custodian.md`:
 6. Tag and GitHub release, by the person.
 
 Batch the fixes from steps 1, 2 and 4 into one pull request.
+
+Folded into `open/phase-plan-2026-12.md` on 2026-12-01.

@@ -2,6 +2,7 @@
 title: GitHub rulesets guard the main line, the archives and the released versions
 status: current
 date: 2026-12-01
+by: person
 source: the person created them in the GitHub web interface, guided step by step in this chat; screenshot of the Rulesets page, all three Active
 ---
 Three rulesets on the canon, each Active, with an empty bypass list (no exception for the person either, since the agent pushes with the person's identity):
