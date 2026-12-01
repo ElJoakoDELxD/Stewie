@@ -9,7 +9,7 @@ Agent: custodian. Started 15-11-2026. This file name carries the platform id aga
 - Eleven working principles agreed: `decisions/working-principles.md`. Version 1.0.0: `decisions/version-1.0.0.md`.
 
 ## Next
-- Start phase A of `open/phase-plan-2026-12.md` in a new chat. First: refuse guarded acts from subagents, then guards run from the published version, with benches.
+- Start phase A of `open/phase-plan-2026-12.md` after the person's `/clear`, on a new branch from `origin/candidate/2.0.0` (the local checkout still sits on the merged `fix/batch-1`). First: refuse guarded acts from subagents, then guards run from the published version, with benches. Each change lands by pull request: the main line now requires one.
 
 ## Open
 - Accept edits and desktop surfaces for the approval button: to measure.
