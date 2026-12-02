@@ -14,7 +14,7 @@ Written by `memory index`, newest first; never edit it by hand.
 - [A chat's file does not keep growing; 5s sorts it into memory](decisions/chat-file-bounded.md) · current · 2026-11-15
 - [A chat always names itself with a short hash, which is not a leak](decisions/chat-label.md) · current · 2026-11-15
 - [The custodian may be created on the canon, if its memory holds nothing private](decisions/custodian-on-canon.md) · current · 2026-11-15
-- [A session link is not a leak](decisions/session-link.md) · current · 2026-11-15
+- 1 older in `decisions/`, not listed
 
 ## lessons
 
@@ -22,6 +22,7 @@ Written by `memory index`, newest first; never edit it by hand.
 
 ## open
 
+- [Trial of a learning review after every reply, by a small-tier subagent](open/learning-loop-trial.md) · open · 2026-12-02 · agent
 - [The road to 1.0.0, in four phases, agreed on 2026-12-01](open/phase-plan-2026-12.md) · open · 2026-12-01 · agent
 - [guard-main may miss long git flags on main](open/guard-main-long-flags.md) · open · 2026-11-18 · agent
 - [The header could declare the advisor's model, read from the transcript](open/header-advisor-model.md) · open · 2026-11-17 · agent
@@ -36,4 +37,4 @@ Written by `memory index`, newest first; never edit it by hand.
 - [Status of the 2.0.0 release-review items and the prompt audit, from six read-only checks](references/release-items-2026-11-17.md) · current · 2026-11-17
 - [5s documents before the first release, with verdicts](references/5s-documents-2026-11-16.md) · current · 2026-11-16
 - [Audits before the first release, with triage](references/release-audits-2026-11-16.md) · current · 2026-11-16
-- [Delegations](references/delegations.md) · current · 2026-10-16
+- 1 older in `references/`, not listed
