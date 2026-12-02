@@ -16,6 +16,10 @@ Written by `memory index`, newest first; never edit it by hand.
 - [The custodian may be created on the canon, if its memory holds nothing private](decisions/custodian-on-canon.md) · current · 2026-11-15
 - [A session link is not a leak](decisions/session-link.md) · current · 2026-11-15
 
+## lessons
+
+- [A guarded act takes its values from a tool, never typed](lessons/guarded-act-values-from-a-tool.md) · current · 2026-12-02
+
 ## open
 
 - [The road to 1.0.0, in four phases, agreed on 2026-12-01](open/phase-plan-2026-12.md) · open · 2026-12-01 · agent
