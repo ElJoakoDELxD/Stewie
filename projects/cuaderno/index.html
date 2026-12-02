@@ -1,0 +1,152 @@
+<title>Cuaderno del custodio</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a status document the person reads and comes back to
+   IDEA a route map: four phases as stations, phase A opened into its stops
+   PICTURE the phase track, A's nine stops drawn as cells filled by state
+   COLOUR white ground, black ink, a mint field for what waits on the person
+   TYPE Space Grotesk 700 display + Inter text
+   LAYOUT laptop: title and finding over the full-width track, then mint panel beside phase A list; phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1110);--ink:light-dark(#111312,#eef2ef);--soft:light-dark(#5b625e,#a3aca6);--line:light-dark(#dfe3e0,#2a2f2c);--mint:light-dark(#b8f5d0,#1f4d36);--mintink:light-dark(#0c2a1b,#d6fbe5);--done:light-dark(#111312,#eef2ef);--half:light-dark(#3fbf7f,#5fd69a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}
+h2{font-size:24px;margin-bottom:14px}
+h3{font-size:17px;margin-bottom:6px}
+p{margin:0 0 10px}
+.band{padding-block:clamp(24px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{font-size:18px;max-width:62ch;margin-top:12px}
+.stamp{color:var(--soft);font-size:14px;margin-top:8px}
+.track{display:grid;grid-template-columns:minmax(0,3.2fr) repeat(3,minmax(0,1fr));gap:10px;margin-top:28px}
+.ph{border-top:6px solid var(--line);padding-top:10px}
+.ph.now{border-top-color:var(--ink)}
+.ph b{font-family:"Space Grotesk",sans-serif;font-size:28px;display:block}
+.ph span{color:var(--soft);font-size:14px}
+.cells{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin-top:10px}
+.cell{height:40px;border:2px solid var(--ink);border-radius:3px}
+.cell.built{background:var(--half);border-color:var(--half)}
+.cell.done{background:var(--done)}
+.key{display:flex;flex-wrap:wrap;gap:16px;margin-top:10px;font-size:14px;color:var(--soft)}
+.key i{display:inline-block;width:14px;height:14px;border:2px solid var(--ink);border-radius:2px;vertical-align:-2px;margin-right:6px}
+.key i.built{background:var(--half);border-color:var(--half)}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:clamp(20px,3vw,40px);align-items:start}
+.ask{background:var(--mint);color:var(--mintink);border-radius:6px;padding:22px}
+.ask ol{margin:0;padding-left:20px}
+.ask li{margin-bottom:12px}
+.ask code{background:color-mix(in srgb,var(--mintink) 12%,transparent)}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.n{font-family:"Space Grotesk",sans-serif;font-weight:700}
+.tag{display:inline-block;font-size:13px;padding:1px 8px;border-radius:10px;margin-left:6px;white-space:nowrap}
+.tag.built{background:var(--half);color:#08130d}
+.why{color:var(--soft);font-size:15px;margin:4px 0 0}
+.later{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.later ul,.dec{margin:0;padding-left:18px}
+.later li,.dec li{margin-bottom:6px}
+.rule{border-top:1px solid var(--line)}
+code{font-size:14px;overflow-wrap:anywhere}
+@media(max-width:720px){.track{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}.track .ph:first-child{grid-column:1/-1}.grid2,.later{grid-template-columns:minmax(0,1fr)}.cell{height:30px}}
+</style>
+
+<section class="band"><div class="wrap">
+  <h1>Cuaderno del custodio</h1>
+  <p class="lede">Vamos en la fase A: cerrar agujeros. El primer arreglo está construido y probado: una sesión abierta en la rama equivocada ya no puede actuar sin candados. Falta tu permiso para publicarlo.</p>
+  <p class="stamp">Actualizado el 02-12-2026 a las 03:01 UTC. GitHub tiene una versión anterior de este cuaderno: faltan 4 guardados.</p>
+  <div class="track" aria-label="Avance por fases">
+    <div class="ph now"><b>A</b><span>Cerrar agujeros y limpiar</span>
+      <div class="cells" id="cells"></div>
+      <div class="key"><span><i class="built"></i>construido, espera tu permiso</span><span><i></i>pendiente</span></div>
+    </div>
+    <div class="ph"><b>B</b><span>Reglas claras y README</span></div>
+    <div class="ph"><b>C</b><span>Podar lo que sobra</span></div>
+    <div class="ph"><b>D</b><span>Publicar la versión 1.0.0</span></div>
+  </div>
+</div></section>
+
+<section class="band rule"><div class="wrap grid2">
+  <div class="ask">
+    <h2>Esperando tu decisión</h2>
+    <ol>
+      <li><b>Guardar este cuaderno en GitHub.</b> Ya pasó la revisión de datos personales. Escribe <code>/principal-approves</code>.</li>
+      <li><b>Publicar el arreglo.</b> Dime "súbelo y abre el issue y el pull request". Son textos públicos y permanentes, sin datos tuyos.</li>
+      <li><b>Aceptar el cambio.</b> Después de leer el pull request, me das tu sí y otro <code>/principal-approves</code>.</li>
+      <li><b>Probarlo.</b> Abrir sesiones nuevas en tres lugares; te guío paso a paso.</li>
+    </ol>
+  </div>
+  <div>
+    <h2>Fase A, paso a paso</h2>
+    <ul class="list" id="phaseA"></ul>
+  </div>
+</div></section>
+
+<section class="band rule"><div class="wrap">
+  <h2>Lo que viene después</h2>
+  <div class="later">
+    <div><h3>B · Reglas claras</h3><ul>
+      <li>Los once principios de trabajo, en pocas líneas de reglas.</li>
+      <li>El comienzo del README en tres líneas: qué es, cómo se usa, para qué.</li>
+      <li>Una página de estado como esta para cualquier copia.</li>
+      <li>Ofrecer seguir en el mismo chat con <code>/compact</code> o <code>/clear</code> antes que abrir uno nuevo.</li>
+    </ul></div>
+    <div><h3>C · Podar</h3><ul>
+      <li>Inventario de reglas y herramientas; quitar lo que no hace falta, primero en cuarentena.</li>
+      <li>Retirar el formato viejo de memoria.</li>
+      <li>Archivar y retirar ramas viejas.</li>
+      <li>Quizás un nombre más simple que <code>candidate/</code>.</li>
+    </ul></div>
+    <div><h3>D · Versión 1.0.0</h3><ul>
+      <li>El CHANGELOG en palabras de usuario.</li>
+      <li>Renombrar la rama principal a <code>main</code>, con guía.</li>
+      <li>Probar la instalación como alguien nuevo.</li>
+      <li>Publicar la versión.</li>
+    </ul></div>
+  </div>
+</div></section>
+
+<section class="band rule"><div class="wrap grid2">
+  <div>
+    <h2>Decisiones vigentes</h2>
+    <ul class="dec">
+      <li>Nada protegido pasa sin comando, botón y tu sí, en cualquier modo.</li>
+      <li>Cuatro reglas en GitHub protegen la rama principal, los archivos, las versiones y este cuaderno.</li>
+      <li>La primera versión pública será la 1.0.0.</li>
+      <li>Cuatro papeles para los modelos: trabajador, gestor, supervisor y asesor.</li>
+      <li>Ningún agente privado usa el formato viejo de memoria.</li>
+      <li>El archivo de cada chat no crece sin fin; se ordena en la memoria.</li>
+      <li>Un chat se nombra con un código corto, que no es un dato privado.</li>
+      <li>El custodio puede vivir en el repositorio público si su memoria no guarda nada privado.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Preguntas abiertas</h2>
+    <ul class="list">
+      <li><span class="n">?</span><div>Un candado de la rama principal quizá no detecta algunas órdenes escritas en forma larga. Falta comprobarlo con una prueba.</div></li>
+      <li><span class="n">?</span><div>El encabezado de cada respuesta podría mostrar también el modelo asesor.</div></li>
+      <li><span class="n">?</span><div>La definición del custodio debería nombrar la última versión publicada que siga vigente. Ese cambio no puede hacerlo el custodio: lo hace un chat que no sea el custodio.</div></li>
+    </ul>
+  </div>
+</div></section>
+
+<script>
+{
+const A=[
+  {t:"Que Stewie funcione en cualquier rama donde empiece la sesión",s:"built",w:"Si una sesión se abre en el cuaderno, solo puede leer y pide abrirla en la rama principal. El README lo explica. Probado en esta máquina; falta tu permiso y la prueba con sesiones reales."},
+  {t:"Que un ayudante interno no pueda gastar tu aprobación",s:"todo",w:"Una vez un ayudante usó un permiso que era para el asistente principal."},
+  {t:"Que los candados se lean de la versión publicada, no de la copia editable",s:"todo",w:"Hoy el asistente podría editar sus propios candados."},
+  {t:"Cerrar los huecos que encontraron las pruebas de estrés",s:"todo",w:"Por ejemplo escrituras directas a GitHub y borrados de repositorio o de versiones. Cada uno se vuelve una prueba."},
+  {t:"Que la auditoría de privacidad falle si falta su clave",s:"todo",w:""},
+  {t:"Tres correcciones de texto ya verificadas",s:"todo",w:"En el CHANGELOG, en la regla de creación y en CONTRIBUTING."},
+  {t:"Medir el botón de aprobación en otros modos y en escritorio",s:"todo",w:""},
+  {t:"Una herramienta de limpieza: guarda una copia y pide tu sí antes de borrar",s:"todo",w:"Su primer trabajo: quitar del cuaderno público un archivo nombrado con un identificador interno y otros dos que lo contienen. Para eso habrá que pausar un momento la regla de GitHub que protege el cuaderno."},
+  {t:"Que el encabezado no diga \"sandbox off\" cuando el sandbox está activo",s:"todo",w:""}
+];
+document.getElementById("cells").innerHTML=A.map(a=>'<div class="cell '+a.s+'" title="'+a.t.replace(/"/g,"&quot;")+'"></div>').join("");
+document.getElementById("phaseA").innerHTML=A.map((a,i)=>'<li><span class="n">'+(i+1)+'</span><div>'+a.t+(a.s==="built"?'<span class="tag built">construido</span>':'')+(a.w?'<p class="why">'+a.w+'</p>':'')+'</div></li>').join("");
+}
+</script>
