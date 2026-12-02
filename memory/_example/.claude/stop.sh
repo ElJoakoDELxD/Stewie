@@ -7,8 +7,12 @@ root="${CLAUDE_PROJECT_DIR:-$PWD}"
 why="This session started on a branch that holds an agent's memory, not Stewie. Stewie's guards and tools live on the repository's main branch, so here every tool but reading is refused."
 what="Tell the person, in plain words: open a new session on the repository's main branch; the agent is attached there. Change nothing here."
 
-event="$(printf '%s' "${input}" | grep -o '"hook_event_name"[[:space:]]*:[[:space:]]*"[A-Za-z]*"' | head -1 | sed 's/.*"\([A-Za-z]*\)"$/\1/')"
-tool="$(printf '%s' "${input}" | grep -o '"tool_name"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed 's/.*"\([^"]*\)"$/\1/')"
+fields="$(printf '%s' "${input}" | python3 -I -c '
+import json, sys
+d = json.load(sys.stdin)
+print(d.get("hook_event_name") or "", d.get("tool_name") or "")
+' 2>/dev/null)"
+read -r event tool <<< "${fields}"
 
 case "${event}" in
   SessionStart|UserPromptSubmit) echo "${why} ${what}"; exit 0 ;;

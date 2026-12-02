@@ -19,6 +19,7 @@ for t in Read Grep Glob; do
   check "${t} passes"                             '[[ $(stop "$(tool "${t}")" "${M}") == 0 ]]'
 done
 check "input it cannot read is refused"           '[[ $(stop "not json" "${M}") == 2 ]]'
+check "a tool name inside the input does not count" '[[ $(stop "{\"tool_input\":{\"tool_name\":\"Read\"},\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\"}" "${M}") == 2 ]]'
 check "every tool goes through it"                'python3 -I -c "import json,sys; h=json.load(open(sys.argv[1]))[\"hooks\"]; assert [m[\"matcher\"] for m in h[\"PreToolUse\"]]==[\"*\"]" "${M}/.claude/settings.json"'
 cmd="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["hooks"]["PreToolUse"][0]["hooks"][0]["command"])' "${M}/.claude/settings.json")"
 mv "${M}/.claude/stop.sh" "${TMP}/stop.sh.away"
@@ -38,6 +39,10 @@ check "an edited one is put back"                 'grep -q "restored" "${TMP}/a3
 rm -rf "${A}/.claude"; ln -s "${TMP}/elsewhere" "${A}/.claude"
 "${bin}/attach" scout >/dev/null 2>"${TMP}/a4.err"
 check "a symlink in its place is replaced"        '[[ ! -L "${A}/.claude" ]] && diff -r "${P}/memory/_example/.claude" "${A}/.claude" >/dev/null'
+mkdir -p "${TMP}/outside/.cc-writes"; echo keep > "${TMP}/outside/.cc-writes/x"
+rm -rf "${A}/.claude"; ln -s "${TMP}/outside" "${A}/.claude"
+"${bin}/attach" scout >/dev/null 2>&1
+check "and nothing it pointed to is touched"      '[[ -f "${TMP}/outside/.cc-writes/x" && ! -L "${A}/.claude" ]]'
 
 rm -rf "${A}/.claude"; echo x > "${A}/.claude"
 "${bin}/attach" scout >/dev/null 2>"${TMP}/a5.err"
