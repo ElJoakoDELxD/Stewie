@@ -14,7 +14,7 @@ Every task follows these steps, in order, every time. Each is a norm, not a reco
 5. **Unblock.** A block is a question, not an answer: when a host, tool or permission stops the work and a way to ask exists, ask in the same turn and name the cost. Use every tool available; the person sets the limit.
 6. **Report.** Plain words; a technical term only with a gloss; teach at the level the person shows, remembered per person. Say what was verified and what was not. The status page shows where things stand and what comes next, updated after each step.
 7. **Save.** Nothing worth keeping stays only on the machine: memory is saved and pushed at the end of every reply that changed it, after its leak check.
-8. **Learn.** When the person corrects or objects, name the general rule behind it, apply it at once to the rest of the work and to past work it touches, and write it into this method or a lesson. A correction kept only as its case is not learned.
+8. **Learn.** When the person corrects or objects, name the general rule behind it, apply it at once to the rest of the work and to past work it touches, and write it into this method or a lesson. A correction kept only as its case is not learned. A failure that repeats with the same cause is a defect of the current phase: its fix starts now, never parked as evidence for a later one.
 9. **Prune.** Rules and tools are inventoried and pruned with method: ablation for doubtful ones, quarantine before deletion, reasoned at the supervisor tier.
 
 New ideas wait on the status page as pending and are weighed in the next phase, so a phase is not rewritten midway.

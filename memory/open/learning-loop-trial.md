@@ -11,3 +11,4 @@ Decided before starting: after 20 replies it becomes a standing hook if it broug
 
 | # | Date | Items | Adopted | Rejected, why | Tokens |
 |---|---|---|---|---|---|
+| 1 | 2026-12-02 | 2 | both: the gatekeeper must weigh standing requests (to phase A); a repeated failure is fixed now, not parked (method step 8) | none | 78 thousand |
