@@ -5,7 +5,7 @@ owner: agent
 opened: 2026-12-02
 links: decisions/working-principles.md
 ---
-Each reply starts with a small-tier subagent that reads the working method and, verbatim, the person's previous message, the agent's reply and the person's new message (data in XML tags, `NONE` as the expected answer, at most two items: rule, evidence, home). The agent judges each item, adopts or rejects it with a reason, and logs it below.
+Each reply starts with a small-tier subagent that reads the working method and, verbatim, the person's previous message, the agent's reply and the person's new message (data in XML tags, `NONE` as the expected answer, at most two items: rule, evidence, home). From trial 3, the person's three layers: the small-tier reviewer proposes, a filter one tier up passes or drops each item with a reason, and the session's model approves or rejects what passed and logs it below.
 
 Decided before starting: after 20 replies it becomes a standing hook if it brought at least 2 learnings the agent adopted that were not already in the method; with none it is dropped; in between, the person decides. Its token cost per run is logged, since a general-purpose subagent loads about 80 thousand tokens of context.
 
@@ -13,3 +13,4 @@ Decided before starting: after 20 replies it becomes a standing hook if it broug
 |---|---|---|---|---|---|
 | 1 | 2026-12-02 | 2 | both: the gatekeeper must weigh standing requests (to phase A); a repeated failure is fixed now, not parked (method step 8) | none | 78 thousand |
 | 2 | 2026-12-02 | 1 | the rule: a cheap reviewer's finding is a candidate judged by a higher tier, and many help only with differing errors and a judge (method step 4) | its evidence: it said trial 1 was adopted unchecked, but each item was judged with a reason | 82 thousand |
+| 3 | 2026-12-02 | 1, filter dropped it | none | name the model of every judge role: evidence misread (the person named it, no failure) and model names are the person's configuration; the session agreed | 83 + 82 thousand |
