@@ -29,6 +29,8 @@ Written by `memory index`, newest first; never edit it by hand.
 
 ## references
 
+- [How Anthropic's own people work with Claude, from published sources, 2026-12-02](references/anthropic-practices-2026-12-02.md) · current · 2026-12-02
+- [Stewie's pieces against Anthropic's own stack, a first pass for phase C](references/stack-comparison-2026-12-02.md) · current · 2026-12-02
 - [Two stress tests of the local guards, 2026-12-01](references/stress-tests-2026-12-01.md) · current · 2026-12-01
 - [Quarantine plan for the template, from a supervisor-tier read-only review](references/quarantine-plan-2026-11-17.md) · current · 2026-11-17
 - [Status of the 2.0.0 release-review items and the prompt audit, from six read-only checks](references/release-items-2026-11-17.md) · current · 2026-11-17

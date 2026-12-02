@@ -57,7 +57,7 @@ code{font-size:14px;overflow-wrap:anywhere}
 <section class="band"><div class="wrap">
   <h1>Cuaderno del custodio</h1>
   <p class="lede">Vamos en la fase A: cerrar agujeros. El primer arreglo está construido y probado: una sesión abierta en la rama equivocada ya no puede actuar sin candados. Falta tu permiso para publicarlo.</p>
-  <p class="stamp">Actualizado el 02-12-2026 a las 11:28 UTC. Lo que no está en GitHub se pierde si la máquina en la nube se borra.</p>
+  <p class="stamp">Actualizado el 02-12-2026 a las 18:30 UTC. Lo que no está en GitHub se pierde si la máquina en la nube se borra.</p>
   <div class="track" aria-label="Avance por fases">
     <div class="ph now"><b>A</b><span>Cerrar agujeros y limpiar</span>
       <div class="cells" id="cells"></div>
@@ -81,6 +81,32 @@ code{font-size:14px;overflow-wrap:anywhere}
     <h2>Fase A, paso a paso</h2>
     <ul class="list" id="phaseA"></ul>
   </div>
+</div></section>
+
+<section class="band rule"><div class="wrap">
+  <h2>Stewie frente a cómo trabaja Anthropic</h2>
+  <p class="lede" style="margin-top:0">Anthropic hace el entorno y los modelos, y los dos se ajustan entre sí. Comparé cada pieza de Stewie con lo que ellos usan. Es una primera pasada: la fase C confirma cada veredicto apagando la pieza un tiempo antes de quitarla.</p>
+  <div class="later">
+    <div><h3>Igual que ellos: se queda</h3><ul>
+      <li>Reglas cortas al inicio.</li>
+      <li>Habilidades para tareas que se repiten.</li>
+      <li>Pruebas automáticas y revisión antes de integrar.</li>
+      <li>Guardado automático y candado de sandbox.</li>
+    </ul></div>
+    <div><h3>Ellos no lo tienen, pero se justifica</h3><ul>
+      <li>Tu aprobación para lo protegido: ellos tienen un compañero que revisa cada cambio; tú no lees código.</li>
+      <li>Las reglas de GitHub, el único candado que resistió las pruebas.</li>
+      <li>La revisión de datos personales, porque el repositorio es público.</li>
+      <li>El encabezado con la hora, que es tuyo.</li>
+    </ul></div>
+    <div><h3>Ellos lo hacen más simple o lo dudo</h3><ul>
+      <li>Lecciones: para ellos, una línea por error. Mantener el aviso oportuno, quitar la ceremonia.</li>
+      <li>El candado de aprobación: 600 líneas que en parte repiten lo que ya hacen las reglas de GitHub.</li>
+      <li>El gatekeeper: consulta a un modelo en casi cada acción; hoy acertó dos veces y se equivocó una.</li>
+      <li>El grafo de memoria: ellos eligieron archivos y búsqueda. Medir si aporta.</li>
+    </ul></div>
+  </div>
+  <p class="why" style="margin-top:14px">De la charla <i>Prompting 101</i>: en las instrucciones a los revisores, separar los datos de las órdenes con etiquetas; lo fijo primero y lo variable después; repetir al final lo crítico.</p>
 </div></section>
 
 <section class="band rule"><div class="wrap">
