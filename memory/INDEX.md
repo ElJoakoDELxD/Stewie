@@ -4,10 +4,10 @@ Written by `memory index`, newest first; never edit it by hand.
 
 ## decisions
 
+- [The working method, the cycle every task follows, in force in every reply](decisions/working-principles.md) · current · 2026-12-02
 - [A guarded act passes only by command, button, yes, the same in every mode](decisions/approval-design.md) · current · 2026-12-01
 - [GitHub rulesets guard the main line, the archives and the released versions](decisions/github-rulesets.md) · current · 2026-12-01
 - [The first public release is 1.0.0, not 2.0.0](decisions/version-1.0.0.md) · current · 2026-12-01
-- [Twelve principles for how Stewie works, in force now, written into the rules in phase B](decisions/working-principles.md) · current · 2026-12-01
 - [Four roles by tier: worker, manager, supervisor, advisor](decisions/capable-model-use.md) · current · 2026-11-17
 - [No private agent uses the single-file memory format](decisions/no-format-1-agents.md) · current · 2026-11-17
 - [The README review is applied](decisions/readme-review-applied.md) · current · 2026-11-17
