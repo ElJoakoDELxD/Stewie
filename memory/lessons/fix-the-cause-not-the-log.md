@@ -2,7 +2,7 @@
 title: A failure found is fixed at its cause, not logged
 status: current
 date: 2026-12-02
-trigger: reply (?i)\b(anoté|anotado|registré|lo dejé anotado|logged|noted it|recorded it)\b.{0,80}\b(fallo|falla|failure|miss|error)\b
+trigger: reply (?i)\b(?:l[ao]s? (?:anoté|registré|dejé anotad[ao]s?)|(?:logged|noted|recorded) (?:it|this|them))\b[^.]{0,50}?\b(?:como|as) (?:un |una |a )?(?:fallos?|fallas?|errore?s?|failures?|miss(?:es)?|evidencia|evidence)\b
 example: reply Lo anoté como fallo del revisor.
 kind: error
 about: decisions/working-principles.md step 8
