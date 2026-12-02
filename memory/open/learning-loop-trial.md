@@ -12,3 +12,4 @@ Decided before starting: after 20 replies it becomes a standing hook if it broug
 | # | Date | Items | Adopted | Rejected, why | Tokens |
 |---|---|---|---|---|---|
 | 1 | 2026-12-02 | 2 | both: the gatekeeper must weigh standing requests (to phase A); a repeated failure is fixed now, not parked (method step 8) | none | 78 thousand |
+| 2 | 2026-12-02 | 1 | the rule: a cheap reviewer's finding is a candidate judged by a higher tier, and many help only with differing errors and a judge (method step 4) | its evidence: it said trial 1 was adopted unchecked, but each item was judged with a reason | 82 thousand |
