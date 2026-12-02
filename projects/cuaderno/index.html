@@ -28,7 +28,7 @@ p{margin:0 0 10px}
 .ph.now{border-top-color:var(--ink)}
 .ph b{font-family:"Space Grotesk",sans-serif;font-size:28px;display:block}
 .ph span{color:var(--soft);font-size:14px}
-.cells{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin-top:10px}
+.cells{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-top:10px}
 .cell{height:40px;border:2px solid var(--ink);border-radius:3px}
 .cell.built{background:var(--half);border-color:var(--half)}
 .cell.done{background:var(--done)}
@@ -57,7 +57,7 @@ code{font-size:14px;overflow-wrap:anywhere}
 <section class="band"><div class="wrap">
   <h1>Cuaderno del custodio</h1>
   <p class="lede">Vamos en la fase A: cerrar agujeros. El primer arreglo está construido y probado: una sesión abierta en la rama equivocada ya no puede actuar sin candados. Falta tu permiso para publicarlo.</p>
-  <p class="stamp">Actualizado el 02-12-2026 a las 03:01 UTC. GitHub tiene una versión anterior de este cuaderno: faltan 4 guardados.</p>
+  <p class="stamp">Actualizado el 02-12-2026 a las 03:07 UTC. Lo que no está en GitHub se pierde si la máquina en la nube se borra.</p>
   <div class="track" aria-label="Avance por fases">
     <div class="ph now"><b>A</b><span>Cerrar agujeros y limpiar</span>
       <div class="cells" id="cells"></div>
@@ -73,7 +73,6 @@ code{font-size:14px;overflow-wrap:anywhere}
   <div class="ask">
     <h2>Esperando tu decisión</h2>
     <ol>
-      <li><b>Guardar este cuaderno en GitHub.</b> Ya pasó la revisión de datos personales. Escribe <code>/principal-approves</code>.</li>
       <li><b>Publicar el arreglo.</b> Dime "súbelo y abre el issue y el pull request". Son textos públicos y permanentes, sin datos tuyos.</li>
       <li><b>Aceptar el cambio.</b> Después de leer el pull request, me das tu sí y otro <code>/principal-approves</code>.</li>
       <li><b>Probarlo.</b> Abrir sesiones nuevas en tres lugares; te guío paso a paso.</li>
@@ -137,6 +136,7 @@ code{font-size:14px;overflow-wrap:anywhere}
 {
 const A=[
   {t:"Que Stewie funcione en cualquier rama donde empiece la sesión",s:"built",w:"Si una sesión se abre en el cuaderno, solo puede leer y pide abrirla en la rama principal. El README lo explica. Probado en esta máquina; falta tu permiso y la prueba con sesiones reales."},
+  {t:"Que el cuaderno no se pierda mientras espera tu aprobación",s:"todo",w:"La máquina en la nube se borra si queda inactiva, y lo que no se subió se pierde. Cada subida del cuaderno espera tu permiso, así que hay que encontrar una forma de cuidar las dos cosas."},
   {t:"Que un ayudante interno no pueda gastar tu aprobación",s:"todo",w:"Una vez un ayudante usó un permiso que era para el asistente principal."},
   {t:"Que los candados se lean de la versión publicada, no de la copia editable",s:"todo",w:"Hoy el asistente podría editar sus propios candados."},
   {t:"Cerrar los huecos que encontraron las pruebas de estrés",s:"todo",w:"Por ejemplo escrituras directas a GitHub y borrados de repositorio o de versiones. Cada uno se vuelve una prueba."},
