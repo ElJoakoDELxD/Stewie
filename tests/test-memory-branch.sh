@@ -25,7 +25,8 @@ cmd="$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["hooks
 mv "${M}/.claude/stop.sh" "${TMP}/stop.sh.away"
 check "a missing script still refuses"            'tool Bash | CLAUDE_PROJECT_DIR="${M}" sh -c "${cmd}" 2>/dev/null; [[ $? -eq 2 ]]'
 mv "${TMP}/stop.sh.away" "${M}/.claude/stop.sh"
-check "on the main branch it stands aside"        'tool Bash | CLAUDE_PROJECT_DIR="${P}" bash "${M}/.claude/stop.sh" 2>/dev/null'
+mkdir -p "${M}/.claude/hooks"; touch "${M}/.claude/hooks/guard-main.sh"
+check "a guard file added to the branch opens nothing" '[[ $(stop "$(tool Bash)" "${M}") == 2 ]]'
 
 echo "=== attach keeps the piece the template's ==="
 cd "${P}" && "${bin}/attach" scout >/dev/null 2>"${TMP}/a1.err"
