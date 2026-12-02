@@ -39,7 +39,20 @@ rm -rf "${A}/.claude"; ln -s "${TMP}/elsewhere" "${A}/.claude"
 "${bin}/attach" scout >/dev/null 2>"${TMP}/a4.err"
 check "a symlink in its place is replaced"        '[[ ! -L "${A}/.claude" ]] && diff -r "${P}/memory/_example/.claude" "${A}/.claude" >/dev/null'
 
-echo "=== no chat edits it ==="
+rm -rf "${A}/.claude"; echo x > "${A}/.claude"
+"${bin}/attach" scout >/dev/null 2>"${TMP}/a5.err"
+check "a file in its place is replaced"           '[[ -d "${A}/.claude" ]] && diff -r "${P}/memory/_example/.claude" "${A}/.claude" >/dev/null'
+mkdir "${A}/.claude/.cc-writes"
+"${bin}/attach" scout >/dev/null 2>"${TMP}/a6.err"
+check "the sandbox's empty .cc-writes is left"    '[[ -d "${A}/.claude/.cc-writes" ]] && ! grep -q "restored" "${TMP}/a6.err"'
+echo '{"disableAllHooks": true}' > "${A}/.claude/.cc-writes/settings.json"
+"${bin}/attach" scout >/dev/null 2>"${TMP}/a7.err"
+check "a .cc-writes that holds anything is removed" '[[ ! -e "${A}/.claude/.cc-writes" ]]'
+rm -rf "${A}/.claude/.cc-writes"; echo x > "${A}/.claude/.cc-writes"
+"${bin}/attach" scout >/dev/null 2>"${TMP}/a8.err"
+check "and so is a .cc-writes that is a file"     '[[ ! -e "${A}/.claude/.cc-writes" ]]'
+
+echo "=== no chat edits it with the editing tools ==="
 H="${STEWIE}/.claude/hooks/agent-permissions.sh"
 tr="${TMP}/t.jsonl"; : > "${tr}"
 check "writing it is refused"                     '[[ $(hook "${H}" "$(payload Write "${P}" "${tr}" file_path=.agent/.claude/stop.sh)") == BLOCK ]]'
