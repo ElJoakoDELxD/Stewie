@@ -12,8 +12,7 @@ Written by `memory index`, newest first; never edit it by hand.
 - [No private agent uses the single-file memory format](decisions/no-format-1-agents.md) · current · 2026-11-17
 - [The README review is applied](decisions/readme-review-applied.md) · current · 2026-11-17
 - [A chat's file does not keep growing; 5s sorts it into memory](decisions/chat-file-bounded.md) · current · 2026-11-15
-- [A chat always names itself with a short hash, which is not a leak](decisions/chat-label.md) · current · 2026-11-15
-- 2 older in `decisions/`, not listed
+- 3 older in `decisions/`, not listed
 
 ## lessons
 
@@ -30,6 +29,7 @@ Written by `memory index`, newest first; never edit it by hand.
 
 ## references
 
+- [Simplicity pilot on memory.py and approved.py, 2026-12-03](references/simplicity-pilot-2026-12-03.md) · current · 2026-12-03
 - [How Anthropic's own people work with Claude, from published sources, 2026-12-02](references/anthropic-practices-2026-12-02.md) · current · 2026-12-02
 - [Stewie's pieces against Anthropic's own stack, a first pass for phase C](references/stack-comparison-2026-12-02.md) · current · 2026-12-02
 - [Two stress tests of the local guards, 2026-12-01](references/stress-tests-2026-12-01.md) · current · 2026-12-01
