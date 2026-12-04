@@ -45,6 +45,25 @@ if [[ -z "${have}" ]]; then
   fi
 fi
 
+stop="${root}/.agent/.claude"
+mark="${stop}/.cc-writes"
+[[ -L "${stop}" || ( -e "${stop}" && ! -d "${stop}" ) ]] && rm -f "${stop}"
+if [[ -L "${mark}" || ( -e "${mark}" && ! -d "${mark}" ) ]] || [[ -d "${mark}" && -n "$(find "${mark}" -mindepth 1 -maxdepth 1 2>&1)" ]]; then
+  rm -rf "${mark}"
+fi
+template="$(mktemp -d 2>/dev/null)"
+if [[ -n "${template}" ]] && git -C "${root}" archive HEAD memory/_example/.claude 2>/dev/null | tar -x -C "${template}" 2>/dev/null \
+    && [[ -f "${template}/memory/_example/.claude/stop.sh" ]] \
+    && ! diff -rq --no-dereference -x .cc-writes "${template}/memory/_example/.claude" "${stop}" >/dev/null 2>&1; then
+  if mkdir -p "${stop}" && find "${stop}" -mindepth 1 -maxdepth 1 ! -name .cc-writes -exec rm -rf {} + \
+      && cp -R "${template}/memory/_example/.claude/." "${stop}/"; then
+    echo "attach: .agent/.claude was restored from the template: a session started on ${branch} only reads and points to the main branch." >&2
+  else
+    echo "attach: .agent/.claude could not be restored from the template, so a session started on ${branch} would run unguarded; tell the person." >&2
+  fi
+fi
+[[ -n "${template}" ]] && rm -rf "${template}"
+
 activate="${root}/.agent/tools/sandbox/activate.sh"
 differs=0
 kit="${root}/.agent/tools/sandbox"

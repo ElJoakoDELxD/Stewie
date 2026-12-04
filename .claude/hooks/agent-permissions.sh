@@ -53,6 +53,13 @@ case "${tool}" in
     ;;
 esac
 
+case "${tool}" in
+  Write|Edit|MultiEdit|NotebookEdit)
+    abs="$(resolve "${path:-.}")"
+    [[ "${abs}" == "${root}/.agent/.claude" || "${abs}" == "${root}/.agent/.claude/"* ]] \
+      && deny ".agent/.claude stops a session started on the agent's branch; it is the template's (memory/_example/.claude), changes only there by pull request, and attach restores it." ;;
+esac
+
 [[ -n "${STEWIE_AGENT}" ]] || exit 0
 
 file="$(stewie_agent_file "${root}" "${STEWIE_AGENT}")"
