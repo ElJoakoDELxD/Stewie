@@ -58,6 +58,21 @@ check "a remote origin is cloned, not mistaken for a path in the checkout" 'hook
 git -C "${W}/copy" config -- remote.origin.url "../w3/copy"
 out3g="$(setup "${W}" c3g)"
 check "a relative path to the checkout itself installs nothing" '[[ "${out3g}" == *"could not be installed"* && ! -e "${TMP}/c3g/cfg/settings.json" ]]'
+git -C "${W}/copy" config -- remote.origin.url "copy"
+out3h="$(setup "${W}" c3h)"
+check "a bare relative origin that is the checkout installs nothing" '[[ "${out3h}" == *"could not be installed"* && ! -e "${TMP}/c3h/cfg/settings.json" ]]'
+git -C "${W}/copy" config -- remote.origin.url "x/../copy/.git"
+out3i="$(setup "${W}" c3i)"
+check "nor does a relative origin that climbs back in"       '[[ "${out3i}" == *"could not be installed"* && ! -e "${TMP}/c3i/cfg/settings.json" ]]'
+git -C "${W}/copy" config -- remote.origin.url "git@example.test:Stewie.git"
+printf '[url "%s"]\n\tinsteadOf = git@example.test:Stewie.git\n' "${TMP}/canon.git" > "${TMP}/gitconfig2"
+out3j="$(GIT_CONFIG_GLOBAL="${TMP}/gitconfig2" setup "${W}" c3j)"
+check "an ssh-style origin is cloned, not read as a path" 'hooks_ok "${TMP}/c3j/cfg/settings.json" "$(cd "${W}/copy" && pwd)"'
+git -C "${W}/copy" config -- remote.origin.url "${TMP}/canon.git"
+mkdir -p "${W}/copy/inner"; : > "${W}/copy/inner/keep"
+out3k="$(cd "${W}" && CLAUDE_CONFIG_DIR="${TMP}/c3k/cfg" STEWIE_SETUP_SRC="${W}/copy/inner" STEWIE_SETUP_DEST="${TMP}/c3k/dest" bash "${STEWIE}/tools/cloud-setup.sh" 2>&1)"
+check "a source folder inside the checkout is refused before anything is deleted" '[[ -f "${W}/copy/inner/keep" && "${out3k}" == *"sits inside"* ]]'
+rm -rf "${W}/copy/inner"
 git -C "${W}/copy" config -- remote.origin.url "${TMP}/canon.git"
 mkdir -p "${TMP}/c3e/src"; : > "${TMP}/c3e/src/keep"
 out3e="$(setup "${W}" c3e)"

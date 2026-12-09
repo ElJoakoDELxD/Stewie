@@ -4,18 +4,24 @@ dest="${STEWIE_SETUP_DEST:-/opt/stewie}"
 for dir in */; do
   repo="${PWD}/${dir%/}"
   [ -f "${repo}/.claude/hooks/lib/install_hooks.py" ] || continue
+  case "${repo}/" in
+    "${src}/"*|"${dest}/"*) echo "Stewie: ${repo} sits inside the folders the guards install into; nothing installed."; exit 0 ;;
+  esac
+  case "${src}/" in
+    "${repo}/"*) echo "Stewie: the source folder ${src} sits inside ${repo}; nothing installed."; exit 0 ;;
+  esac
   origin="$(git -C "${repo}" config --get remote.origin.url 2>/dev/null)"
-  local_path=""
   case "${origin}" in
     ""|-*) origin="" ;;
-    /*|./*|../*|file://*) local_path="$(realpath -m "${origin#file://}" 2>/dev/null)" ;;
+    file://*) is_path=1 ;;
+    *://*) is_path=0 ;;
+    *) head="${origin%%:*}"; if [ "${head}" != "${origin}" ] && [ "${head#*/}" = "${head}" ]; then is_path=0; else is_path=1; fi ;;
   esac
-  case "${local_path}/" in
-    "${repo}/"*) origin="" ;;
-  esac
-  case "${repo}/" in
-    "${src}/"*|"${dest}/"*) origin="" ;;
-  esac
+  if [ -n "${origin}" ] && [ "${is_path}" = 1 ]; then
+    case "$(realpath -m "${origin#file://}" 2>/dev/null)/" in
+      "${repo}/"*|"/") origin="" ;;
+    esac
+  fi
   if [ -e "${src}" ] && [ ! -d "${src}/.git" ]; then
     echo "Stewie: ${src} is not a clone this script made; nothing installed."
     exit 0
