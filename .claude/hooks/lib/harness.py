@@ -2,7 +2,6 @@ import os
 import re
 import subprocess
 import sys
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", ".."))
@@ -28,8 +27,8 @@ def page(name):
     if BASE.startswith("file://"):
         with open(os.path.join(BASE[7:], name + ".md"), encoding="utf-8") as f:
             return squash(f.read())
-    with urllib.request.urlopen(BASE + name + ".md", timeout=8) as r:
-        return squash(r.read().decode("utf-8", "replace"))
+    out = subprocess.run(["curl", "-fsSL", "--max-time", "8", BASE + name + ".md"], capture_output=True, timeout=10, check=True)
+    return squash(out.stdout.decode("utf-8", "replace"))
 
 
 def installed():
