@@ -52,6 +52,8 @@ git -C "${P}" config alias.ci commit
 want BLOCK "${P}" "git ci -m x"
 want BLOCK "${TMP}" "git -C p ci -m x"
 want PASS  "${A}" "git ci -m x"
+Q="${TMP}/q"; git init -q "${Q}"; git -C "${Q}" config alias.ci status
+want BLOCK "${Q}" "cd ${P} && git ci -m x"
 git -C "${P}" config alias.st status
 want PASS  "${P}" "git st"
 want PASS  "${TMP}" "git -C p/.agent commit -m x"
