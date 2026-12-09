@@ -69,7 +69,7 @@ printf '[url "%s"]\n\tinsteadOf = git@example.test:Stewie.git\n' "${TMP}/canon.g
 out3j="$(GIT_CONFIG_GLOBAL="${TMP}/gitconfig2" setup "${W}" c3j)"
 check "an ssh-style origin is cloned, not read as a path" 'hooks_ok "${TMP}/c3j/cfg/settings.json" "$(cd "${W}/copy" && pwd)"'
 git -C "${W}/copy" config -- remote.origin.url "${TMP}/canon.git"
-mkdir -p "${W}/copy/inner"; : > "${W}/copy/inner/keep"
+mkdir -p "${W}/copy/inner"; git init -q "${W}/copy/inner"; : > "${W}/copy/inner/keep"
 out3k="$(cd "${W}" && CLAUDE_CONFIG_DIR="${TMP}/c3k/cfg" STEWIE_SETUP_SRC="${W}/copy/inner" STEWIE_SETUP_DEST="${TMP}/c3k/dest" bash "${STEWIE}/tools/cloud-setup.sh" 2>&1)"
 check "a source folder inside the checkout is refused before anything is deleted" '[[ -f "${W}/copy/inner/keep" && "${out3k}" == *"sits inside"* ]]'
 rm -rf "${W}/copy/inner"

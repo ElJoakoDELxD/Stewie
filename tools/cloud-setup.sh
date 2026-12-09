@@ -19,7 +19,7 @@ for dir in */; do
   esac
   if [ -n "${origin}" ] && [ "${is_path}" = 1 ]; then
     case "$(realpath -m "${origin#file://}" 2>/dev/null)/" in
-      "${repo}/"*|"/") origin="" ;;
+      "${repo}/"*|"$(realpath -m "${repo}")/"*|"/") origin="" ;;
     esac
   fi
   if [ -e "${src}" ] && [ ! -d "${src}/.git" ]; then
@@ -27,7 +27,7 @@ for dir in */; do
     exit 0
   fi
   rm -rf "${src}"
-  if [ -n "${origin}" ] && GIT_TERMINAL_PROMPT=0 timeout 300 git clone --quiet --depth 1 -- "${origin}" "${src}" \
+  if [ -n "${origin}" ] && GIT_TERMINAL_PROMPT=0 GIT_ALLOW_PROTOCOL=file:git:http:https:ssh timeout 300 git clone --quiet --depth 1 -- "${origin}" "${src}" \
      && "${src}/tools/bin/install-hooks" --repo "${repo}" "${dest}"; then
     exit 0
   fi
