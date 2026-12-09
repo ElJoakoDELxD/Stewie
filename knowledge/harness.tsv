@@ -1,0 +1,18 @@
+# What Stewie's guards assume about Claude Code, each against the official documentation.
+# id	page	quote that must still be there, or "undocumented"	guard that rests on it
+minimum	-	2.1.295	onFailure in .claude/settings.json
+exit2	hooks	| `PreToolUse` | Yes | Blocks the tool call |	every command guard
+onfailure	hooks	Requires Claude Code v2.1.295 or later	guard-harness.sh, approved.py
+agent-hooks	hooks	Agent hooks are experimental and may change.	the gatekeeper hooks
+agent-model	hooks	| `model` | no | Model to use for evaluation.	the gatekeeper hooks
+if-rule	hooks	`if` uses [permission rule syntax](https://code.claude.com/docs/en/permissions.md) to match against the tool name and arguments together	the gatekeeper hooks on git push and gh api
+transcript	hooks	| `transcript_path` | Path to conversation JSON.	approved.py, the gatekeeper
+stop-active	hooks	The `stop_hook_active` field is `true` when Claude Code is already continuing as a result of a stop hook.	the gatekeeper on Stop
+hooks-off	hooks	setting can't disable managed hooks from outside managed settings	guard-harness.sh
+remote	env-vars	| `CLAUDE_CODE_REMOTE` | Set automatically to `true` when Claude Code is running as a [cloud session]	isolation.sh
+sandbox-strict	sandboxing	To make Claude Code exit at startup instead, set [`sandbox.failIfUnavailable`]	isolation.sh, attach
+no-retry	sandboxing	With the retry disabled, Claude Code ignores the `dangerouslyDisableSandbox` parameter.	isolation.sh
+no-invoke	skills	Stop Claude from invoking a command on its own	/principal-approves
+record-format	-	undocumented	approved.py and the gatekeeper read "origin":{"kind":"human"} lines of the transcript
+environment-type	-	undocumented	isolation.sh reads CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE
+agent-failure	-	undocumented	whether a failed or timed-out agent hook blocks; onFailure is not offered for agent hooks

@@ -120,6 +120,25 @@ check "and says so in one line"                    '[[ "$(printf "%s\n" "${out}"
 check "and leaves the work committed, no rebase in progress" '[[ "$(git -C "${R}/.agent" log -1 --format=%s)" == "ana: autosave" && -z "$(git -C "${R}/.agent" status --porcelain)" && "$(git -C "${R}/.agent" branch --show-current)" == agent/ana && "$(cat "${R}/.agent/clash.md")" == mine ]]'
 git -C "${R}/.agent" reset -q --hard "${theirs}"
 
+git -C "${R}/.agent" remote set-url origin "${TMP}/gone.origin"
+printf 'held\n' > "${R}/.agent/held.md"
+save >/dev/null
+git -C "${R}/.agent" remote set-url origin "${R}.origin"
+check "a push held on one turn is retried on the next, though nothing changed" 'quiet && [[ -z "$(git -C "${R}/.agent" status --porcelain)" && "$(head_of "${R}.origin" refs/heads/agent/ana)" == "$(head_of "${R}/.agent" HEAD)" ]]'
+pushed="$(head_of "${R}.origin" refs/heads/agent/ana)"
+check "and once pushed, a turn with nothing new stays silent and offline" 'git -C "${R}/.agent" remote set-url origin "${TMP}/gone.origin"; quiet; rc=$?; git -C "${R}/.agent" remote set-url origin "${R}.origin"; [[ ${rc} -eq 0 ]]'
+
+item() { printf -- '---\ntitle: %s\nstatus: open\nowner: agent\nopened: 2026-12-09\n---\n%s\n' "$2" "$2" > "$1"; }
+git clone -q -b agent/ana "${R}.origin" "${R}/.other"
+item "${R}/.other/memory/open/theirs-item.md" "Theirs"
+"${R}/tools/bin/memory" index --list-only --memory "${R}/.other/memory" >/dev/null
+git -C "${R}/.other" add -A && git -C "${R}/.other" commit -q -m index-theirs && git -C "${R}/.other" push -q origin agent/ana
+rm -rf "${R}/.other"
+item "${R}/.agent/memory/open/mine-item.md" "Mine"
+"${R}/tools/bin/memory" index --list-only --memory "${R}/.agent/memory" >/dev/null
+check "two chats that each rebuilt the memory index: both are pushed" 'quiet && [[ "$(head_of "${R}.origin" refs/heads/agent/ana)" == "$(head_of "${R}/.agent" HEAD)" ]]'
+check "and the index lists both items, with no conflict marks" 'grep -q Theirs "${R}/.agent/memory/INDEX.md" && grep -q Mine "${R}/.agent/memory/INDEX.md" && ! grep -q "^<<<<<<<" "${R}/.agent/memory/INDEX.md"'
+
 git -C "${R}" branch -q custodian main
 git -C "${R}" worktree remove --force "${R}/.agent"
 git -C "${R}" worktree add -q "${R}/.agent" custodian

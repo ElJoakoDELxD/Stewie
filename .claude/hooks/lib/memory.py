@@ -1140,6 +1140,8 @@ def cmd_index(args):
     mem = memory_dir(args.memory)
     if mem.is_dir() and not mem.is_symlink():
         print(f"listed {catalog(mem)} entries in {mem / 'INDEX.md'}")
+    if args.list_only:
+        return 0
     n, e = index(args.notes)
     print(f"indexed {n} nodes, {e} edges into {STORE / 'graph.db'}")
     return 0
@@ -1172,6 +1174,7 @@ def main(argv):
     p = sub.add_parser("index")
     p.add_argument("--notes", action="append", default=[])
     p.add_argument("--memory")
+    p.add_argument("--list-only", action="store_true")
     p.set_defaults(fn=cmd_index)
     p = sub.add_parser("check")
     p.add_argument("--memory")
