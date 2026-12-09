@@ -20,7 +20,16 @@ APPROVAL = re.compile(r"^\s*<command-message>[^<]*</command-message>\s*<command-
 CONFIG = re.compile(r"^(?:alias|remote|push|branch|include|includeif)\.", re.I)
 ENVCONFIG = re.compile(r"\b(?:GIT_(?:CONFIG|DIR|WORK_TREE|NAMESPACE)\w*|HOME|XDG_CONFIG_HOME)=")
 VARPUSH = re.compile(r"(?:^|[\s;&|(])\$\{?\w+\}?(?:\s+-\S+)*\s+push\b")
-GH_PATH = re.compile(r"/git/(?:refs|tags)|/merges\b|/merge-upstream\b|/pulls/\d+/(?:merge|update-branch)|/contents/|/releases|/branches/[^/\s]+/rename")
+GH_PATH = re.compile(r"/git/(?:refs|tags)|/merges\b|/merge-upstream\b|/pulls/\d+/(?:merge|update-branch)|/contents/|/releases|/branches/[^/\s]+/(?:rename|protection)"
+                     r"|/rulesets\b|/secrets\b|/variables\b|/keys\b|/hooks\b|/collaborators\b|/transfer\b|/actions/permissions\b")
+GH_SUB = {("pr", "merge"), ("release", "create"), ("release", "delete"), ("release", "edit"), ("release", "upload"),
+          ("release", "delete-asset"), ("repo", "sync"), ("repo", "delete"), ("repo", "rename"), ("repo", "archive"),
+          ("repo", "edit"), ("secret", "set"), ("secret", "delete"), ("variable", "set"),
+          ("variable", "delete"), ("ruleset", "create"), ("ruleset", "edit"), ("ruleset", "delete")}
+HTTP = re.compile(r"(?:^|[\s;&|(])(?:\S*/)?(?:curl|wget|http|https|xh|httpie)\b")
+API_HOST = re.compile(r"api\.github\.com|/api/v3\b|github\.com/[^/\s]+/[^/\s]+?(?:\.git)?/git-receive-pack")
+HTTP_WRITE = re.compile(r"(?:^|\s)(?:-X\s*|--request[=\s]+|--method[=\s]+)(?!GET\b|HEAD\b)['\"]?[A-Za-z]|(?:^|\s)(?:-d|--data\S*|--json|-F|--form\S*|-T|--upload-file|--post-data|--post-file|--body-data|--body-file)(?:[=\s]|$)"
+                        r"|\s(?:POST|PUT|PATCH|DELETE)\s")
 GH_REPO = re.compile(r"^/?repos/[^/\s]+/[^/\s]+/?$")
 GH_MUTATION = re.compile(r"\b(?:mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest|createRef|updateRefs?|deleteRef|createCommitOnBranch|mergeBranch)\b")
 OPENER = re.compile(r"(?<!<)<<(?!<)-?\s*([\x27\"]?)\\?([A-Za-z_][A-Za-z0-9_]*)\1")
@@ -149,8 +158,8 @@ def push(c, cwd, moved, command):
 
 
 def gh(words, command):
-    if words[1:3] in (["pr", "merge"], ["release", "create"], ["repo", "sync"]):
-        return "a merge, release or sync through gh"
+    if tuple(words[1:3]) in GH_SUB or words[1:3] == ["repo", "deploy-key"] and words[3:4] in (["add"], ["delete"]):
+        return "gh " + " ".join(words[1:3]) + ", a merge, release, or change to the repository, its rules or its secrets"
     if words[1:2] != ["api"]:
         return None
     rest = words[2:]
@@ -185,8 +194,8 @@ def gh(words, command):
     for p in paths:
         if "/contents/" in p and branch and not (SHARED.match(branch.group(1)) or branch.group(1) == "main"):
             continue
-        if GH_PATH.search(p) or (method == "PATCH" and GH_REPO.match(p)):
-            return "a write through gh api to refs, merges, releases, files or the repository"
+        if GH_PATH.search(p) or (method in ("PATCH", "PUT", "DELETE", "POST") and GH_REPO.match(p)):
+            return "a write through gh api to refs, merges, releases, files, the repository, its rules or its secrets"
     return None
 
 
@@ -274,6 +283,8 @@ def bash(command, cwd):
             return acts
     if VARPUSH.search(text):
         acts.append("a push through a variable")
+    if HTTP.search(text) and API_HOST.search(text) and HTTP_WRITE.search(text):
+        acts.append("a write to GitHub's API over HTTP")
     try:
         moved = any(p["words"][0].split("/")[-1] in ("cd", "pushd", "popd") for p in git_calls.programs(data_heredocs_removed(text)))
     except ValueError:
@@ -325,7 +336,10 @@ def bash(command, cwd):
         elif sub not in BUILTIN:
             alias = next((x.split("=", 1)[1] for x in c["c"] if x.lower().startswith("alias." + sub.lower() + "=")), None)
             if alias is None:
-                alias = git(cwd, "config", "--get", "alias." + sub)
+                where = cwd
+                for d in c["C"]:
+                    where = os.path.join(where, os.path.expanduser(d))
+                alias = git(where, "config", "--get", "alias." + sub)
             if alias and re.search(r"\bpush\b|send-pack|http-push", alias):
                 acts.append("a push through the alias git " + sub)
     return acts
@@ -426,6 +440,10 @@ def main(raw):
     acts = guarded(data.get("tool_name", ""), data.get("tool_input") or {}, data.get("cwd") or ".")
     if not acts:
         return 0
+    if data.get("agent_id"):
+        print("BLOCKED by approved.py: " + acts[0] + " runs in a subagent. Approvals are typed in the main chat and spent there: "
+              "hand the act back to the main chat, which asks the person.", file=sys.stderr)
+        return 2
     if len(acts) > 1:
         print("BLOCKED by approved.py: one guarded act per call, and this call has " + str(len(acts)) + ": " + "; ".join(acts) + ". Split it.", file=sys.stderr)
         return 2

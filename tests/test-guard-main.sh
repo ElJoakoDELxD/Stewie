@@ -38,6 +38,22 @@ echo "=== a session started above the repository, as a project thread does ==="
 check "Write to the template from the parent folder is blocked" '[[ $(write_at Write "${TMP}" p/README.md) == BLOCK ]]'
 check "Write in .agent/ from the parent folder passes"          '[[ $(write_at Write "${TMP}" p/.agent/memory/x.md) == PASS ]]'
 want BLOCK "${TMP}" "git -C p commit -m x"
+want BLOCK "${TMP}" "cd p && git commit -m x"
+want BLOCK "${TMP}" "cd ./p; git commit -m x"
+want BLOCK "${TMP}" "(cd p && git commit -m x)"
+want BLOCK "${TMP}" "pushd p && git commit -m x"
+want PASS  "${TMP}" "cd p/.agent && git commit -m x"
+want PASS  "${TMP}" "cd p && git status"
+
+echo "=== an alias does not hide a commit on main ==="
+want BLOCK "${P}" "git -c alias.c=commit c -m x"
+want BLOCK "${P}" "git -c alias.c='!git commit' c -m x"
+git -C "${P}" config alias.ci commit
+want BLOCK "${P}" "git ci -m x"
+want BLOCK "${TMP}" "git -C p ci -m x"
+want PASS  "${A}" "git ci -m x"
+git -C "${P}" config alias.st status
+want PASS  "${P}" "git st"
 want PASS  "${TMP}" "git -C p/.agent commit -m x"
 want PASS  "${TMP}" "git -C f commit -m x"
 

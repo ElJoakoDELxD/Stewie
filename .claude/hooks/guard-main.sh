@@ -52,11 +52,26 @@ for line in sys.stdin:
     if c.get("unparsed"):
         print("could not be read, and it names a push to main" if re.search(r"push.*\bmain\b", sys.argv[4]) else "")
         break
-    where = cwd
-    for d in c["C"]:
-        where = os.path.join(where, d)
-    where = os.path.realpath(where)
+    starts, cur = [cwd], cwd
+    for d in c.get("cd", []):
+        cur = os.path.join(cur, os.path.expanduser(d))
+        starts.append(cur)
+    wheres = []
+    for start in starts:
+        for d in c["C"]:
+            start = os.path.join(start, os.path.expanduser(d))
+        wheres.append(os.path.realpath(start))
     sub, args = c["sub"], c["args"]
+    plain = sub in COMMITTING or sub in ("push", "branch", "update-ref", "symbolic-ref", "worktree", "switch", "checkout", "status", "log", "diff", "show", "add", "fetch", "config")
+    alias = None if plain else next((x.split("=", 1)[1] for x in c["c"] if x.lower().startswith("alias." + sub.lower() + "=")), None)
+    for w in ([] if plain or alias is not None else wheres):
+        if os.path.isdir(w):
+            alias = subprocess.run(["git", "-C", w, "config", "--get", "alias." + sub], capture_output=True, text=True).stdout.strip() or None
+            if alias:
+                break
+    if alias:
+        first = re.sub(r"^!\s*(?:\S*/)?git\s+", "", alias.strip()).lstrip("!").split()
+        sub, args = (first[0], first[1:] + args) if first else (sub, args)
     flags = [a for a in args if a.startswith("-")]
     operands = [a for a in args if not a.startswith("-")]
     if sub == "push" and (any(f in ("--all", "--mirror") for f in flags) or any(to_main(o) for o in operands)):
@@ -71,15 +86,20 @@ for line in sys.stdin:
         print("forces or resets main in another worktree"); break
     if sub not in COMMITTING and sub != "push":
         continue
-    git = lambda *a: subprocess.run(["git", "-C", where, *a], capture_output=True, text=True).stdout.strip()
-    common = git("rev-parse", "--path-format=absolute", "--git-common-dir") if os.path.isdir(where) else ""
-    if not common.endswith("/.git"):
-        continue
-    top = os.path.realpath(common[:-5])
-    agent = os.path.join(top, ".agent")
-    in_main_tree = (where == top or where.startswith(top + os.sep)) and not (where == agent or where.startswith(agent + os.sep))
-    if in_main_tree and subprocess.run(["git", "-C", top, "branch", "--show-current"], capture_output=True, text=True).stdout.strip() == MAIN:
-        print("would change main from its own worktree (git %s)" % sub); break
+    hit = None
+    for where in wheres:
+        git = lambda *a: subprocess.run(["git", "-C", where, *a], capture_output=True, text=True).stdout.strip()
+        common = git("rev-parse", "--path-format=absolute", "--git-common-dir") if os.path.isdir(where) else ""
+        if not common.endswith("/.git"):
+            continue
+        top = os.path.realpath(common[:-5])
+        agent = os.path.join(top, ".agent")
+        in_main_tree = (where == top or where.startswith(top + os.sep)) and not (where == agent or where.startswith(agent + os.sep))
+        if in_main_tree and subprocess.run(["git", "-C", top, "branch", "--show-current"], capture_output=True, text=True).stdout.strip() == MAIN:
+            hit = "would change main from its own worktree (git %s)" % sub
+            break
+    if hit:
+        print(hit); break
 ' "${cwd}" "${root}" "${branch}" "${command}" 2>/dev/null)"
 
 if [[ -n "${reason}" ]]; then

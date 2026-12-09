@@ -136,8 +136,13 @@ def expand(arg):
 
 def analyse(text, depth=0, out=None):
     out = [] if out is None else out
+    cds = []
     for p in programs(text):
         words = p["words"]
+        if base(words[0]) in ("cd", "pushd"):
+            target = next((w for w in words[1:] if not w.startswith("-")), "~")
+            cds.append(target)
+            continue
         if base(words[0]) != "git":
             continue
         i, cdirs, config, elsewhere = 1, [], [], False
@@ -155,7 +160,7 @@ def analyse(text, depth=0, out=None):
             sub, args = words[i], words[i + 1:]
             if sub == "push":
                 args = [expand(a) for a in args]
-            out.append({"C": cdirs, "c": config, "elsewhere": elsewhere, "stdin": p["stdin"], "sub": sub, "args": args})
+            out.append({"C": cdirs, "c": config, "elsewhere": elsewhere, "stdin": p["stdin"], "sub": sub, "args": args, "cd": list(cds)})
     return out
 
 
