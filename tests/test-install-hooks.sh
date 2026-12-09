@@ -19,5 +19,8 @@ cmd="$(q "print(next(h[\"command\"] for x in s[\"hooks\"][\"PreToolUse\"] for h 
 check "an installed guard runs and blocks"         'printf "%s" "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"${D}/hooks/x\"},\"cwd\":\"/tmp\"}" | STEWIE_GUARDS="${D}" bash -c "${cmd}" >/dev/null 2>&1; [[ $? -eq 2 ]]'
 check "installing again replaces the copy"         'CLAUDE_CONFIG_DIR="${C}" "${STEWIE}/tools/bin/install-hooks" "${D}" >/dev/null && [[ -f "${D}/hooks/guard-main.sh" ]]'
 
+out2="$(CLAUDE_CONFIG_DIR="${C}" "${STEWIE}/tools/bin/install-hooks" --repo /work/Stewie "${D}")"
+check "a fresh clone installs for the thread's checkout" 'q "c=[h[\"command\"] for g in s[\"hooks\"].values() for x in g for h in x[\"hooks\"] if h[\"type\"]==\"command\"][1:]; sys.exit(0 if all(x.startswith(\"CLAUDE_PROJECT_DIR=/work/Stewie \") for x in c) else 1)"'
+
 chmod -R u+w "${D}"
 finish "install-hooks"

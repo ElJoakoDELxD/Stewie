@@ -35,17 +35,22 @@ def canary(repo, dest, commit):
 
 
 def main(argv):
-    if len(argv) > 2:
-        raise SystemExit("usage: install-hooks [DEST]")
-    repo = Path(__file__).resolve().parents[3]
-    dest = Path(argv[1] if len(argv) > 1 else "/opt/stewie").resolve()
-    source = json.loads((repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
-    commit = subprocess.run(["git", "-C", str(repo), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip() or "an unknown commit"
+    args = argv[1:]
+    checkout = None
+    if args[:1] == ["--repo"] and len(args) >= 2:
+        checkout, args = Path(args[1]), args[2:]
+    if len(args) > 1:
+        raise SystemExit("usage: install-hooks [--repo CHECKOUT] [DEST]")
+    source_repo = Path(__file__).resolve().parents[3]
+    repo = checkout or source_repo
+    dest = Path(args[0] if args else "/opt/stewie").resolve()
+    source = json.loads((source_repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
+    commit = subprocess.run(["git", "-C", str(source_repo), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip() or "an unknown commit"
     if dest.exists():
         unlock(dest)
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
-    shutil.copytree(repo / ".claude" / "hooks", dest / "hooks")
+    shutil.copytree(source_repo / ".claude" / "hooks", dest / "hooks")
     hooks = {event: [dict(g, hooks=[rewrite(h, repo, dest) for h in g["hooks"]]) for g in groups] for event, groups in source.get("hooks", {}).items()}
     hooks.setdefault("SessionStart", []).insert(0, {"hooks": [canary(repo, dest, commit)]})
     target = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "settings.json"
