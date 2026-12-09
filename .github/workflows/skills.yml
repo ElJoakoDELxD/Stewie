@@ -1,0 +1,32 @@
+name: Skill discovery
+
+on:
+  schedule:
+    - cron: "41 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+
+      - name: Compare the official plugin catalog with knowledge/skills.tsv
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          out="$(tools/bin/skills --all)"; rc=$?
+          set -e
+          echo "${out}"
+          [ "${rc}" -eq 0 ] && exit 0
+          title="New entries in the official plugin catalog"
+          [ "${rc}" -eq 3 ] && title="The official plugin catalog could not be read"
+          open="$(gh issue list --state open --search "in:title \"${title}\"" --json number --jq 'length')"
+          [ "${open}" -gt 0 ] || gh issue create --title "${title}" --body "$(printf '%s\n\n%s\n' "${out}" "For each entry that fits the work, run malicious-code-review on its source before any proposal. Record every verdict in knowledge/skills.tsv; an install goes only through a pull request the person approves.")"
+          [ "${rc}" -eq 3 ] && exit 1
+          exit 0

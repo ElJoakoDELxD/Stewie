@@ -19,6 +19,20 @@ check() {
   printf '%s  want=%-5s got=%-5s  %s\n' "${mark}" "${want}" "${got}" "${cmd}"
 }
 
+echo "=== must block: a plugin or skill from outside, wherever the home lives ==="
+check BLOCK 'claude plugin install commit-commands@claude-plugins-official'
+check BLOCK 'claude plugin marketplace add anthropics/claude-plugins-official'
+check BLOCK 'cd x && claude plugins i hookify'
+check BLOCK 'npx skills add vercel-labs/agent-skills@react -g -y'
+check BLOCK 'npx -y skills@latest add owner/repo'
+check BLOCK 'pnpm dlx skills add owner/repo'
+check PASS  'claude plugin list'
+check PASS  'claude plugin marketplace list'
+check PASS  'npx skills find changelog'
+check PASS  'grep -n "claude plugin install" README.md'
+durable() { printf '{"tool_input":{"command":"claude plugin install x@y"}}' | STEWIE_DURABLE_HOME=1 bash "${HOOK}" >/dev/null 2>&1; }
+if durable; then echo "FAIL  a durable home lets a plugin install through"; failures=$((failures + 1)); else echo "ok    a durable home does not let a plugin install through"; fi
+
 echo "=== must block: installs onto a machine that will be reclaimed ==="
 check BLOCK 'uv tool install graphifyy'
 check BLOCK 'pipx install some-cli'

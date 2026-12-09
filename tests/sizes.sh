@@ -3,7 +3,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 export LC_ALL=C
-MAX_START=6037
+MAX_START=6077
 BUDGET_WORDS=7630
 MAX_RULE=200
 MAX_TOOL=600

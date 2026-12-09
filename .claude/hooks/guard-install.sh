@@ -4,11 +4,24 @@ set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib/command.sh"
 
 command="$(hook_command)"
+cmd="$(executable_text "${command}" | tr -d "\"'")"
+
+if command_segments "${cmd}" | grep -qE '^[[:space:]]*((sudo|env|command|exec|nohup|time)[[:space:]]+|[^[:space:]=]+=[^[:space:]]*[[:space:]]+)*([^[:space:]]*/)?(claude[[:space:]]+plugins?[[:space:]]+(install|i|marketplace[[:space:]]+add)|(npx|bunx|pnpm[[:space:]]+dlx|yarn[[:space:]]+dlx)[[:space:]]+(-[^[:space:]]+[[:space:]]+)*skills(@[^[:space:]]*)?[[:space:]]+(add|install|i))([[:space:]]|$)'; then
+  cat >&2 <<EOF
+BLOCKED by guard-install.sh: that command installs a plugin, a marketplace or a
+skill from outside the repository. A plugin runs code with your privileges, and
+a name in an official catalog is not a review.
+
+Do not retry it. Run malicious-code-review on its source, then propose it in a
+pull request that the person approves, and record the verdict in
+knowledge/skills.tsv.
+EOF
+  exit 2
+fi
 
 [[ "${STEWIE_DURABLE_HOME:-0}" == "1" ]] && exit 0
 [[ -e "${HOME}/.stewie-durable" ]] && exit 0
 
-cmd="$(executable_text "${command}" | tr -d "\"'")"
 segments="$(command_segments "${cmd}")"
 
 pipes_to_shell=0
