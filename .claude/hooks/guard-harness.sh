@@ -32,6 +32,8 @@ def written(path):
     if p == transcript or p.startswith(os.path.join(config, "projects") + os.sep):
         return "writes the chat record the approval guards read"
     body = str(ti.get("content", "")) + str(ti.get("new_string", "")) + "".join(str(e.get("new_string", "")) for e in ti.get("edits") or [] if isinstance(e, dict))
+    if os.environ.get("STEWIE_GUARDS") and os.path.dirname(p) == config and os.path.basename(p).startswith("settings"):
+        return "writes the settings that register the installed guards"
     if os.path.basename(p).startswith("settings") and HOOKS_OFF.search(body):
         return "turns hooks off in a settings file"
     return ""

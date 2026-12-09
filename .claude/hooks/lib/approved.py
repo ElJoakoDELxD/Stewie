@@ -364,7 +364,8 @@ def woken(content):
     if not content.lstrip().startswith("<wake ") or content.count("<message ") != 1:
         return False
     m = WOKEN.search(content)
-    return bool(m) and 'from="human"' in m.group(1) and 'trust="principal"' in m.group(1) and m.group(2).strip() == "/principal-approves"
+    attrs = dict(re.findall(r'(?:^|\s)([\w-]+)="([^"]*)"', m.group(1))) if m else {}
+    return bool(m) and attrs.get("from") == "human" and attrs.get("trust") == "principal" and m.group(2).strip() == "/principal-approves"
 
 
 def backwards(f, size=65536):

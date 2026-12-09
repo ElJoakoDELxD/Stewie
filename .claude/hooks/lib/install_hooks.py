@@ -8,6 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+MARK = ".stewie-guards"
 REF = re.compile(r'"\$CLAUDE_PROJECT_DIR"/\.claude/hooks/')
 
 
@@ -34,6 +35,21 @@ def canary(repo, dest, commit):
     return {"type": "command", "command": "printf '%s\\n' " + shlex.quote(line), "timeout": 5}
 
 
+def ours(hook, dest):
+    text = hook.get("command", "") + hook.get("prompt", "")
+    return str(dest) in text or "Stewie's gatekeeper" in text or "Stewie's guards are active" in text
+
+
+def merged(current, hooks, dest):
+    out = {}
+    for event, groups in (current or {}).items():
+        kept = [dict(g, hooks=[h for h in g.get("hooks", []) if not ours(h, dest)]) for g in groups]
+        out[event] = [g for g in kept if g["hooks"]]
+    for event, groups in hooks.items():
+        out[event] = (groups[:1] if event == "SessionStart" else []) + out.get(event, []) + (groups[1:] if event == "SessionStart" else groups)
+    return out
+
+
 def main(argv):
     args = argv[1:]
     checkout = None
@@ -46,16 +62,19 @@ def main(argv):
     dest = Path(args[0] if args else "/opt/stewie").resolve()
     source = json.loads((source_repo / ".claude" / "settings.json").read_text(encoding="utf-8"))
     commit = subprocess.run(["git", "-C", str(source_repo), "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip() or "an unknown commit"
-    if dest.exists():
+    if dest.exists() and any(dest.iterdir()):
+        if not (dest / MARK).is_file():
+            raise SystemExit("install-hooks: " + str(dest) + " exists and was not made by install-hooks; nothing changed")
         unlock(dest)
         shutil.rmtree(dest)
-    dest.mkdir(parents=True)
+    dest.mkdir(parents=True, exist_ok=True)
+    (dest / MARK).write_text(commit + "\n", encoding="utf-8")
     shutil.copytree(source_repo / ".claude" / "hooks", dest / "hooks")
     hooks = {event: [dict(g, hooks=[rewrite(h, repo, dest) for h in g["hooks"]]) for g in groups] for event, groups in source.get("hooks", {}).items()}
     hooks.setdefault("SessionStart", []).insert(0, {"hooks": [canary(repo, dest, commit)]})
     target = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "settings.json"
     current = json.loads(target.read_text(encoding="utf-8")) if target.exists() else {}
-    current["hooks"] = hooks
+    current["hooks"] = merged(current.get("hooks"), hooks, dest)
     current["env"] = dict(current.get("env") or {}, **(source.get("env") or {}), STEWIE_GUARDS=str(dest))
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(current, indent=2) + "\n", encoding="utf-8")

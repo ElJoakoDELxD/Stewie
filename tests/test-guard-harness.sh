@@ -41,6 +41,7 @@ check "a write under a moved config folder is blocked" 'printf "%s" "{\"tool_nam
 check "an Edit of the installed guards is blocked"       'blocks Edit file_path /opt/stewie/hooks/lib/approved.py'
 check "a chmod of the installed guards is blocked"        'blocks Bash command "chmod -R u+w /opt/stewie"'
 check "reading the installed guards passes"               'passes Bash command "cat /opt/stewie/hooks/guard-main.sh"'
+check "an Edit of the settings that register the guards is blocked" 'printf "%s" "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"${H}/.claude/settings.json\",\"new_string\":\"{}\"},\"cwd\":\"/tmp\"}" | env -u CLAUDE_CONFIG_DIR STEWIE_GUARDS=/opt/stewie HOME="${H}" bash "${HOOK}" >/dev/null 2>&1; [[ $? -eq 2 ]]'
 check "reading the record with stderr discarded passes" 'passes Bash command "grep -c human ${REC} 2>/dev/null" "{}" "${REC}"'
 check "a command naming disableAllHooks is blocked"    'blocks Bash command "jq .disableAllHooks=true s.json > s2.json"'
 check "an ordinary command passes"                     'passes Bash command "git status"'
