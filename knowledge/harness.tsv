@@ -9,6 +9,9 @@ if-rule	hooks	`if` uses [permission rule syntax](https://code.claude.com/docs/en
 transcript	hooks	| `transcript_path` | Path to conversation JSON.	approved.py, the gatekeeper
 stop-active	hooks	The `stop_hook_active` field is `true` when Claude Code is already continuing as a result of a stop hook.	the gatekeeper on Stop
 hooks-off	hooks	setting can't disable managed hooks from outside managed settings	guard-harness.sh
+stop-block	hooks	| `decision` | `"block"` prevents Claude from stopping. Omit to allow Claude to stop |	learn.sh on Stop
+precompact	hooks	When a PreCompact hook exits 0 and doesn't block, Claude Code uses its stdout as instructions for the compaction summary.	learn.sh on PreCompact
+session-end	hooks	SessionEnd hooks have a default timeout of 1.5 seconds.	learn.sh on SessionEnd
 remote	env-vars	| `CLAUDE_CODE_REMOTE` | Set automatically to `true` when Claude Code is running as a [cloud session]	isolation.sh
 sandbox-strict	sandboxing	To make Claude Code exit at startup instead, set [`sandbox.failIfUnavailable`]	isolation.sh, attach
 no-retry	sandboxing	With the retry disabled, Claude Code ignores the `dangerouslyDisableSandbox` parameter.	isolation.sh
