@@ -51,7 +51,14 @@ check "nor a file:// origin inside the checkout"            '[[ "${out3c}" == *"
 git -C "${W}/copy" config -- remote.origin.url "--upload-pack=touch ${TMP}/pwned"
 out3d="$(setup "${W}" c3d)"
 check "an origin that looks like an option runs nothing"    '[[ ! -e "${TMP}/pwned" && "${out3d}" == *"could not be installed"* ]]'
-git -C "${W}/copy" remote set-url origin "${TMP}/canon.git"
+printf '[url "%s"]\n\tinsteadOf = https://example.test/Stewie.git\n' "${TMP}/canon.git" > "${TMP}/gitconfig"
+git -C "${W}/copy" config -- remote.origin.url "https://example.test/Stewie.git"
+out3f="$(GIT_CONFIG_GLOBAL="${TMP}/gitconfig" setup "${W}" c3f)"
+check "a remote origin is cloned, not mistaken for a path in the checkout" 'hooks_ok "${TMP}/c3f/cfg/settings.json" "$(cd "${W}/copy" && pwd)"'
+git -C "${W}/copy" config -- remote.origin.url "../w3/copy"
+out3g="$(setup "${W}" c3g)"
+check "a relative path to the checkout itself installs nothing" '[[ "${out3g}" == *"could not be installed"* && ! -e "${TMP}/c3g/cfg/settings.json" ]]'
+git -C "${W}/copy" config -- remote.origin.url "${TMP}/canon.git"
 mkdir -p "${TMP}/c3e/src"; : > "${TMP}/c3e/src/keep"
 out3e="$(setup "${W}" c3e)"
 check "a source folder it did not make is left alone"       '[[ -f "${TMP}/c3e/src/keep" && "${out3e}" == *"not a clone this script made"* ]]'

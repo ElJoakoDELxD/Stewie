@@ -4,13 +4,17 @@ dest="${STEWIE_SETUP_DEST:-/opt/stewie}"
 for dir in */; do
   repo="${PWD}/${dir%/}"
   [ -f "${repo}/.claude/hooks/lib/install_hooks.py" ] || continue
-  origin="$(git -C "${repo}" remote get-url origin 2>/dev/null)"
-  local_path="$(cd "${repo}" && realpath -m "${origin#file://}" 2>/dev/null)"
+  origin="$(git -C "${repo}" config --get remote.origin.url 2>/dev/null)"
+  local_path=""
   case "${origin}" in
     ""|-*) origin="" ;;
+    /*|./*|../*|file://*) local_path="$(realpath -m "${origin#file://}" 2>/dev/null)" ;;
   esac
   case "${local_path}/" in
     "${repo}/"*) origin="" ;;
+  esac
+  case "${repo}/" in
+    "${src}/"*|"${dest}/"*) origin="" ;;
   esac
   if [ -e "${src}" ] && [ ! -d "${src}/.git" ]; then
     echo "Stewie: ${src} is not a clone this script made; nothing installed."
