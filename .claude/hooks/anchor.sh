@@ -65,7 +65,7 @@ agents="$(grep -vx custodian <<< "${list}")"
 count="$(grep -c . <<< "${agents}")"
 if [[ "${count}" -eq 1 ]]; then
   if out="$("${bin}/attach" "${agents}" 2>&1)"; then
-    echo "${agents} is the only agent here, so it was attached without asking: tell the person which agent this is. Read .agent/agent.md and .agent/memory/core.md and .agent/memory/INDEX.md (MEMORY.md before migration)."
+    echo "${agents} is the only agent here, so it was attached without asking: tell the person which agent this is. Read .agent/agent.md and .agent/memory/core.md and .agent/memory/INDEX.md (MEMORY.md before migration), then only what the task needs from the index."
     echo "${out}"
   else echo "Could not attach ${agents}, the only agent: ${out} Tell the person."; fi
 elif [[ "${count}" -gt 1 ]]; then

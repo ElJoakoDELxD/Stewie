@@ -6,7 +6,7 @@ trigger: edit .claude/*
 trigger: edit tools/*
 trigger: edit tests/*
 example: edit CLAUDE.md
-example: edit rules/starting-a-chat.md
+example: edit rules/creating-a-copy-or-an-agent.md
 example: edit knowledge/models.md
 example: edit .claude/settings.json
 example: edit tools/bin/clock
