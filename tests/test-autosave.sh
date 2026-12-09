@@ -69,7 +69,7 @@ quiet
 origin_before="$(head_of "${R}.origin" refs/heads/agent/ana)"
 printf 'canon\n' >> "${R}/.agent/draft.md"
 out="$(STEWIE_CANON="FILE://${R}.origin.git/" save)"
-check "origin is the canon: committed, not pushed, silent" '[[ -z "${out}" && -z "$(git -C "${R}/.agent" status --porcelain)" && "$(head_of "${R}.origin" refs/heads/agent/ana)" == "${origin_before}" ]]'
+check "origin is the canon: committed, not pushed, and said" '[[ "${out}" == *"saved on this machine only"* && -z "$(git -C "${R}/.agent" status --porcelain)" && "$(head_of "${R}.origin" refs/heads/agent/ana)" == "${origin_before}" ]]'
 git -C "${R}/.agent" push -q origin HEAD:refs/heads/agent/ana
 
 cp "${R}/.claude/settings.json" "${TMP}/settings.json"

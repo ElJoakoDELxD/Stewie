@@ -23,9 +23,13 @@ deny() { echo "BLOCKED by guard-main.sh: $1" >&2; exit 2; }
 
 case "${tool}" in
   Write|Edit|MultiEdit|NotebookEdit)
-    [[ "${branch}" == "main" && -n "${path}" ]] || exit 0
+    [[ -n "${path}" ]] || exit 0
     abs="$(python3 -I -c 'import os,sys; print(os.path.realpath(os.path.join(sys.argv[1], sys.argv[2])))' "${cwd}" "${path}")"
-    real="$(cd "${root}" && pwd -P)"
+    dir="${abs}"; while [[ ! -d "${dir}" && "${dir}" != / ]]; do dir="$(dirname "${dir}")"; done
+    common="$(git -C "${dir}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)"
+    [[ -n "${common}" && "${common%/.git}" != "${common}" ]] || exit 0
+    real="$(cd "${common%/.git}" && pwd -P)"
+    [[ "$(git -C "${real}" branch --show-current 2>/dev/null)" == "main" ]] || exit 0
     if [[ "${abs}" == "${real}" || "${abs}" == "${real}"/* ]] && [[ "${abs}" != "${real}/.agent/"* ]]; then
       deny "main is read-only. Write in .agent/, your agent's branch; a change to the template goes on another branch, by a pull request the custodian merges on the person's yes."
     fi
@@ -35,9 +39,8 @@ case "${tool}" in
 esac
 
 reason="$(executable_text "${command}" | python3 -I "${here}/lib/git_calls.py" | python3 -I -c '
-import json, os, re, sys
+import json, os, re, subprocess, sys
 cwd, root, branch = sys.argv[1], os.path.realpath(sys.argv[2]), sys.argv[3]
-agent = os.path.join(root, ".agent")
 MAIN = "main"
 COMMITTING = {"commit", "merge", "rebase", "reset", "cherry-pick", "revert", "am", "pull"}
 
@@ -66,10 +69,16 @@ for line in sys.stdin:
         print("checks main out in another worktree"); break
     if sub in ("switch", "checkout") and (MAIN in operands or to_main(" ".join(operands))) and ("--ignore-other-worktrees" in flags or any(f in ("-C", "-B") for f in flags)):
         print("forces or resets main in another worktree"); break
-    if c["C"] and not (where == root or where.startswith(root + os.sep)):
+    if sub not in COMMITTING and sub != "push":
         continue
-    in_main_tree = (where == root or where.startswith(root + os.sep)) and not (where == agent or where.startswith(agent + os.sep))
-    if branch == MAIN and in_main_tree and (sub in COMMITTING or sub == "push"):
+    git = lambda *a: subprocess.run(["git", "-C", where, *a], capture_output=True, text=True).stdout.strip()
+    common = git("rev-parse", "--path-format=absolute", "--git-common-dir") if os.path.isdir(where) else ""
+    if not common.endswith("/.git"):
+        continue
+    top = os.path.realpath(common[:-5])
+    agent = os.path.join(top, ".agent")
+    in_main_tree = (where == top or where.startswith(top + os.sep)) and not (where == agent or where.startswith(agent + os.sep))
+    if in_main_tree and subprocess.run(["git", "-C", top, "branch", "--show-current"], capture_output=True, text=True).stdout.strip() == MAIN:
         print("would change main from its own worktree (git %s)" % sub); break
 ' "${cwd}" "${root}" "${branch}" "${command}" 2>/dev/null)"
 

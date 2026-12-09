@@ -127,7 +127,8 @@ for t in mcp__github__create_pull_request mcp__github__push_files mcp__github__m
          mcp__github__subscribe_pr_activity mcp__Claude_Code_Remote__create_trigger \
          mcp__Claude_Code_Remote__send_later mcp__Claude_Code_Remote__fire_trigger \
          mcp__Claude_Code_Remote__watch_url mcp__Claude_Docs__batch mcp__Claude_Docs__create \
-         mcp__gmail__send_email Artifact ArtifactData; do
+         mcp__gmail__send_email mcp__todo__delete_list_item mcp__db__create_query \
+         mcp__todo__add_list_member mcp__memory__memory_delete Artifact ArtifactData; do
   check "${t} is judged" "gk tool ${t}"
 done
 
@@ -136,7 +137,8 @@ echo "=== tools that only read pass unjudged ==="
 for t in mcp__github__get_file_contents mcp__github__list_branches mcp__github__search_code \
          mcp__github__pull_request_read mcp__github__issue_read mcp__Claude_Code_Remote__list_triggers \
          mcp__Claude_Code_Remote__get_session mcp__Claude_Code_Remote__read_documentation \
-         mcp__Claude_Docs__read mcp__Claude_Docs__query Read Grep Glob Bash; do
+         mcp__Claude_Docs__read mcp__Claude_Docs__query mcp__memory__memory_list \
+         mcp__memory__memory_search mcp__memory__memory_read Read Grep Glob Bash; do
   check "${t} is not judged" "! gk tool ${t}"
 done
 

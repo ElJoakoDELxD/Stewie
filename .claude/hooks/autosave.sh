@@ -44,7 +44,11 @@ index_only() {
   ! grep -qE '^(<<<<<<<|>>>>>>>|=======$)' "${work}/memory/INDEX.md" 2>/dev/null && git -C "${work}" add memory/INDEX.md
 }
 [[ -n "$(norm "${canon}")" ]] || held "the canon could not be read, so origin cannot be told apart from it"
-[[ "$(norm "${origin}")" == "$(norm "${canon}")" ]] && { git -C "${work}" update-ref -d "${held_ref}" >/dev/null 2>&1; exit 0; }
+if [[ "$(norm "${origin}")" == "$(norm "${canon}")" ]]; then
+  git -C "${work}" update-ref -d "${held_ref}" >/dev/null 2>&1
+  printf '{"systemMessage": "Autosave committed the work in .agent/ on %s, but origin is the canon, where an agent never pushes. It is saved on this machine only; tell the person so in plain words."}\n' "${branch}"
+  exit 0
+fi
 if [[ "${branch}" == "custodian" ]]; then
   git -C "${work}" update-ref -d "${held_ref}" >/dev/null 2>&1
   printf '{"systemMessage": "Autosave committed the work in .agent/ on custodian, but it is not pushed: a push of the custodian waits for the person to approve it."}\n'

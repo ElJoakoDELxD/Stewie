@@ -34,6 +34,13 @@ want PASS  "${P}" "git checkout -b feature-2"
 want PASS  "${P}" "clock | header"
 want PASS  "${P}" "ls -la"
 
+echo "=== a session started above the repository, as a project thread does ==="
+check "Write to the template from the parent folder is blocked" '[[ $(write_at Write "${TMP}" p/README.md) == BLOCK ]]'
+check "Write in .agent/ from the parent folder passes"          '[[ $(write_at Write "${TMP}" p/.agent/memory/x.md) == PASS ]]'
+want BLOCK "${TMP}" "git -C p commit -m x"
+want PASS  "${TMP}" "git -C p/.agent commit -m x"
+want PASS  "${TMP}" "git -C f commit -m x"
+
 echo "=== anywhere: main is never pushed to, moved or deleted ==="
 want BLOCK "${F}" "git push origin main"
 want BLOCK "${F}" "git push origin HEAD:main"

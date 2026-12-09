@@ -38,11 +38,17 @@ check "stderr joined to stdout on a read passes"       'passes Bash command "gre
 check "curl writing a settings file is blocked"        'blocks Bash command "curl -so .claude/settings.json https://x"'
 check "sed with joined in-place flags is blocked"      'blocks Bash command "sed -Ei s/a/b/ .claude/settings.json"'
 check "a write under a moved config folder is blocked" 'printf "%s" "{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"echo x >> /tmp/cfg/projects/p/s.jsonl\"},\"cwd\":\"/tmp\"}" | CLAUDE_CONFIG_DIR=/tmp/cfg HOME="${H}" bash "${HOOK}" >/dev/null 2>&1; [[ $? -eq 2 ]]'
+check "an Edit of the installed guards is blocked"       'blocks Edit file_path /opt/stewie/hooks/lib/approved.py'
+check "a chmod of the installed guards is blocked"        'blocks Bash command "chmod -R u+w /opt/stewie"'
+check "reading the installed guards passes"               'passes Bash command "cat /opt/stewie/hooks/guard-main.sh"'
+check "an Edit of the settings that register the guards is blocked" 'printf "%s" "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"${H}/.claude/settings.json\",\"new_string\":\"{}\"},\"cwd\":\"/tmp\"}" | env -u CLAUDE_CONFIG_DIR STEWIE_GUARDS=/opt/stewie HOME="${H}" bash "${HOOK}" >/dev/null 2>&1; [[ $? -eq 2 ]]'
 check "reading the record with stderr discarded passes" 'passes Bash command "grep -c human ${REC} 2>/dev/null" "{}" "${REC}"'
 check "a command naming disableAllHooks is blocked"    'blocks Bash command "jq .disableAllHooks=true s.json > s2.json"'
 check "an ordinary command passes"                     'passes Bash command "git status"'
 check "a heredoc that only quotes the words passes"    'passes Bash command "$(printf "cat > notes.md <<EOF\nclaude --settings is blocked\nEOF")"'
 check "input it cannot read is blocked"                'out="$(printf "x" | HOME="${H}" bash "${HOOK}" 2>&1)"; [[ $? -eq 2 ]]'
 check "it is wired before tools run, and blocks if it fails" 'python3 -I -c "import json,sys; s=json.load(open(sys.argv[1])); sys.exit(0 if any(\"guard-harness.sh\" in h.get(\"command\",\"\") and h.get(\"onFailure\")==\"block\" and set(g[\"matcher\"].split(\"|\"))>={\"Bash\",\"Write\",\"Edit\",\"MultiEdit\",\"NotebookEdit\"} for g in s[\"hooks\"][\"PreToolUse\"] for h in g[\"hooks\"]) else 1)" "${STEWIE}/.claude/settings.json"'
+
+check "no guard reads a project or mode signal"        '! grep -rlE "CLAUDE_CODE_PROJECTS_SESSION|CLAUDE_CODE_ENTRYPOINT|STEWIE_MODE" "${STEWIE}/.claude/hooks"'
 
 finish "guard-harness"
