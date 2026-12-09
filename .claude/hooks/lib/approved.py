@@ -25,6 +25,7 @@ GH_REPO = re.compile(r"^/?repos/[^/\s]+/[^/\s]+/?$")
 GH_MUTATION = re.compile(r"\b(?:mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest|createRef|updateRefs?|deleteRef|createCommitOnBranch|mergeBranch)\b")
 OPENER = re.compile(r"(?<!<)<<(?!<)-?\s*([\x27\"]?)\\?([A-Za-z_][A-Za-z0-9_]*)\1")
 FEEDS = re.compile(r"(?:^|[\s/;&|(])(?:(?:ba|z|k|da)?sh|eval|source|xargs|parallel)\b")
+WOKEN = re.compile(r"<message ([^>]*)>([^<]*)</message>")
 MCP = re.compile(r"^mcp__.+__([A-Za-z_]+)$")
 SYSPATH = "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin"
 BUILTIN = set("""add am annotate apply archive bisect blame branch bundle cat-file check-attr check-ignore checkout
@@ -353,6 +354,19 @@ def human(e):
     return a.get("type") == "queued_command" and (a.get("origin") or {}).get("kind") == "human"
 
 
+def relayed(e):
+    a = e.get("attachment") or {}
+    kind = (e.get("origin") or {}).get("kind") if e.get("type") == "user" else (a.get("origin") or {}).get("kind")
+    return bool(kind) and kind != "human"
+
+
+def woken(content):
+    if not content.lstrip().startswith("<wake ") or content.count("<message ") != 1:
+        return False
+    m = WOKEN.search(content)
+    return bool(m) and 'from="human"' in m.group(1) and 'trust="principal"' in m.group(1) and m.group(2).strip() == "/principal-approves"
+
+
 def backwards(f, size=65536):
     end, tail = f.seek(0, 2), []
     while end > 0:
@@ -373,16 +387,20 @@ def backwards(f, size=65536):
 def approval(path):
     with open(path, "rb") as f:
         for raw in backwards(f):
-            if b"human" not in raw:
+            if b"human" not in raw and b"\"origin\"" not in raw:
                 continue
             try:
                 e = json.loads(raw.decode("utf-8", "replace"))
             except ValueError:
                 continue
-            if not isinstance(e, dict) or not human(e):
+            if not isinstance(e, dict):
+                continue
+            if not human(e):
+                if relayed(e):
+                    return None
                 continue
             content = (e.get("message") or {}).get("content")
-            ok = e.get("type") == "user" and isinstance(content, str) and APPROVAL.match(content)
+            ok = e.get("type") == "user" and isinstance(content, str) and (APPROVAL.match(content) or woken(content))
             uuid = e.get("uuid")
             return uuid if ok and isinstance(uuid, str) and uuid else None
     return None
