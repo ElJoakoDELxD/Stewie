@@ -5,6 +5,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib/command.sh"
 
 input="$(cat)"
 text="$(printf '%s' "${input}" | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("tool_input", {}).get("command", ""))' 2>/dev/null)"
+exe="$(executable_text "${text}")" || exit 2
+[[ -n "${text}" && -z "${exe//[[:space:]]/}" ]] && exit 2
 reason="$(printf '%s' "${input}" | python3 -I -c '
 import json, os, re, sys
 d = json.load(sys.stdin)
@@ -16,9 +18,10 @@ HOOKS_OFF = re.compile(r"disableAllHooks|allowManagedHooksOnly")
 CLAUDE = re.compile(r"(?:^|[\s;&|(`/])claude\b[^\n;&|]*?\s(--settings|--setting-sources|--dangerously-skip-permissions|"
                     r"--allow-dangerously-skip-permissions|--permission-mode)\b")
 FORGED = re.compile(r"(?:^|[\s;&|(])(?:export\s+|env\s+(?:-\S+\s+)*)?(CLAUDE_CODE_REMOTE\w*|CLAUDE_CONFIG_DIR)=")
-RECORD = re.compile(r"\.claude/projects|" + re.escape(transcript))
+RECORD = re.compile(r"\.claude/projects|" + re.escape(os.path.join(config, "projects")) + "|" + re.escape(transcript))
 SETTINGS = re.compile(r"\.claude/settings[\w.-]*\.json|managed-settings")
-WRITES = re.compile(r"(?<![0-9&])>(?!\s*/dev/null)|\btee\b|\bsed\s+(?:-\S+\s+)*-i|\b(?:cp|mv|rm|ln|dd|truncate|install|rsync|python3?|perl|ruby|node)\b")
+WRITES = re.compile(r">(?!\s*/dev/null|&\d)|\btee\b|\bsed\b[^\n;&|]*\s(?:-[A-Za-z]*i|--in-place)|"
+                    r"\b(?:cp|mv|rm|ln|dd|truncate|install|rsync|curl|wget|tar|unzip|patch|python3?|perl|ruby|node)\b")
 
 def written(path):
     p = os.path.realpath(os.path.join(d.get("cwd") or ".", os.path.expanduser(path)))
@@ -43,7 +46,7 @@ elif tool == "Bash":
         print("can write the chat record the approval guards read")
     elif SETTINGS.search(cmd) and WRITES.search(cmd):
         print("can write a settings file, which can turn hooks off")
-' "$(executable_text "${text}")" "${text}" 2>/dev/null)" || exit 2
+' "${exe}" "${text}" 2>/dev/null)" || exit 2
 
 [[ -z "${reason}" ]] && exit 0
 cat >&2 <<EOF
