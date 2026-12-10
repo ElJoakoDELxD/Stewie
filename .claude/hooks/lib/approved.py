@@ -157,7 +157,34 @@ def push(c, cwd, moved, command):
     return "a push that " + ", ".join(dict.fromkeys(why)) if why else None
 
 
+PR_VALUED = {"-b", "--body", "-F", "--body-file", "-t", "--subject", "--match-head-commit", "-A", "--author-email"}
+MERGE_ACT = re.compile(r"a merge of (?:pull request #(\d+)|a pull request)")
+
+
+def merge_act(number):
+    return "a merge of pull request #%s" % number if str(number).isdigit() else "a merge of a pull request"
+
+
+def pr_merge_number(args):
+    number, skip = None, False
+    for a in args:
+        if skip:
+            skip = False
+        elif a in PR_VALUED:
+            skip = True
+        elif a in ("-R", "--repo") or a.startswith("--repo=") or (a.startswith("-R") and len(a) > 2):
+            return None
+        elif not a.startswith("-") and number is None:
+            m = re.fullmatch(r"\d+|https://[^/\s]+/[^/\s]+/[^/\s]+/pull/(\d+)/?", a)
+            number = (m.group(1) or m.group(0)) if m else None
+            if not m:
+                return None
+    return number
+
+
 def gh(words, command):
+    if words[1:3] == ["pr", "merge"]:
+        return merge_act(pr_merge_number(words[3:]))
     if tuple(words[1:3]) in GH_SUB or words[1:3] == ["repo", "deploy-key"] and words[3:4] in (["add"], ["delete"]):
         return "gh " + " ".join(words[1:3]) + ", a merge, release, or change to the repository, its rules or its secrets"
     if words[1:2] != ["api"]:
@@ -192,6 +219,9 @@ def gh(words, command):
         return None
     branch = re.search(r"\bbranch=([\w./-]+)", " ".join(rest))
     for p in paths:
+        m = re.search(r"/pulls/(\d+)/(?:merge|update-branch)/?$", p)
+        if m:
+            return merge_act(m.group(1))
         if "/contents/" in p and branch and not (SHARED.match(branch.group(1)) or branch.group(1) == "main"):
             continue
         if GH_PATH.search(p) or (method in ("PATCH", "PUT", "DELETE", "POST") and GH_REPO.match(p)):
@@ -353,7 +383,7 @@ def guarded(tool, tin, cwd):
         return []
     name, branch = m.group(1), str(tin.get("branch") or "")
     if name in ("merge_pull_request", "enable_pr_auto_merge", "update_pull_request_branch"):
-        return ["a merge of a pull request"]
+        return [merge_act(tin.get("pullNumber") or tin.get("pull_number") or tin.get("number"))]
     if name in ("push_files", "create_or_update_file", "delete_file") and (not branch or branch == "main" or SHARED.match(branch)):
         return ["a write to " + (branch or "the default branch")]
     if name == "create_branch" and SHARED.match(branch):
@@ -374,12 +404,32 @@ def relayed(e):
     return bool(kind) and kind != "human"
 
 
+def scope(text):
+    words = [w for w in re.split(r"[\s,]+", text.strip()) if w]
+    if not words:
+        return None
+    if not all(re.fullmatch(r"#?[1-9]\d{0,8}", w) for w in words):
+        return False
+    return {int(w.lstrip("#")) for w in words}
+
+
 def woken(content):
     if not content.lstrip().startswith("<wake ") or content.count("<message ") != 1:
-        return False
+        return True
     m = WOKEN.search(content)
     attrs = dict(re.findall(r'(?:^|\s)([\w-]+)="([^"]*)"', m.group(1))) if m else {}
-    return bool(m) and attrs.get("from") == "human" and attrs.get("trust") == "principal" and m.group(2).strip() == "/principal-approves"
+    typed = m.group(2).strip().split(None, 1) if m else []
+    if not (m and attrs.get("from") == "human" and attrs.get("trust") == "principal" and typed[:1] == ["/principal-approves"]):
+        return True
+    return scope(typed[1] if len(typed) > 1 else "")
+
+
+def typed(content):
+    m = APPROVAL.match(content)
+    if not m:
+        return True
+    rest = re.fullmatch(r"\s*(?:<command-args>([^<]*)</command-args>)?\s*", content[m.end():])
+    return scope(rest.group(1) or "") if rest else False
 
 
 def backwards(f, size=65536):
@@ -415,22 +465,30 @@ def approval(path):
                     return None
                 continue
             content = (e.get("message") or {}).get("content")
-            ok = e.get("type") == "user" and isinstance(content, str) and (APPROVAL.match(content) or woken(content))
+            if e.get("type") != "user" or not isinstance(content, str):
+                return None
+            named = typed(content)
+            if named is True:
+                named = woken(content)
             uuid = e.get("uuid")
-            return uuid if ok and isinstance(uuid, str) and uuid else None
+            if named is True or not isinstance(uuid, str) or not uuid:
+                return None
+            return uuid, named
     return None
 
 
-def spend(token):
+def spend(token, merge=None):
     state = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "stewie")
     os.makedirs(state, mode=0o700, exist_ok=True)
     fd = os.open(os.path.join(state, "approvals-spent"), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, "r+") as f:
         fcntl.flock(f, fcntl.LOCK_EX)
-        if token in f.read().split("\n"):
+        spent = f.read().split("\n")
+        key = token + ":merge:" + merge if merge else token
+        if token in spent or key in spent or (not merge and any(x.startswith(token + ":merge:") for x in spent)):
             return False
         f.seek(0, 2)
-        f.write(token + "\n")
+        f.write(key + "\n")
         f.flush()
         return True
 
@@ -447,9 +505,25 @@ def main(raw):
     if len(acts) > 1:
         print("BLOCKED by approved.py: one guarded act per call, and this call has " + str(len(acts)) + ": " + "; ".join(acts) + ". Split it.", file=sys.stderr)
         return 2
+    merged = MERGE_ACT.fullmatch(acts[0])
+    number = merged.group(1) if merged else None
     try:
-        token = approval(data.get("transcript_path") or "")
-        spent = bool(token) and spend(token)
+        found = approval(data.get("transcript_path") or "")
+        token, named = found or (None, None)
+        if named is False:
+            print("BLOCKED by approved.py: the approval names something that is not a pull request number. "
+                  "Type /principal-approves alone, or with numbers: /principal-approves 13 15. Nothing is approved.", file=sys.stderr)
+            return 2
+        if token and named is not None:
+            if not merged:
+                print("BLOCKED by approved.py: " + acts[0] + " is not a merge, and an approval that names pull requests "
+                      "unlocks only their merges. Ask the person for /principal-approves alone.", file=sys.stderr)
+                return 2
+            if not number or int(number) not in named:
+                print("BLOCKED by approved.py: " + acts[0] + " is not among the pull requests the approval names ("
+                      + ", ".join("#%d" % n for n in sorted(named)) + ").", file=sys.stderr)
+                return 2
+        spent = bool(token) and spend(token, (number or "?") if merged else None)
     except OSError:
         spent = False
     if spent:
