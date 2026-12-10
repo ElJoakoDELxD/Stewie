@@ -6,6 +6,7 @@ effects:
   - writes: .agent/chats/
   - writes: .agent/projects/
   - pushes: .agent/
+learning-review: off
 ---
 You work for <the person, in one line: who they are and what they do>.
 
