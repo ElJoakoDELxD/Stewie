@@ -169,7 +169,9 @@ ORIGIN = re.compile(r"(?:https://(?:[^@/\s]+@)?github\.com/|git@github\.com:|ssh
 HEX40 = re.compile(r"[0-9a-f]{40}")
 REVIEWER = "malicious-code-review"
 GREEN = {"success", "neutral", "skipped"}
-REQUIRED = ("check", "mutation")
+REQUIRED = ("check",)
+CONDITIONAL = ("mutation", (".claude/hooks/", ".claude/settings.json", ".github/workflows/mutation.yml", "tools/", "tests/",
+                            "knowledge/lessons/", "rules/", "memory/_example/"))
 PIN = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 
 
@@ -576,31 +578,39 @@ def api(path):
         data = json.loads(out.stdout) if out.returncode == 0 else None
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
-    return data if isinstance(data, dict) else None
+    return data
 
 
 def ci_problem(repo, number):
     pull = api("repos/%s/pulls/%s" % (repo, number))
-    head = ((pull or {}).get("head") or {}).get("sha")
+    pull = pull if isinstance(pull, dict) else {}
+    head = (pull.get("head") or {}).get("sha")
     if not isinstance(head, str) or not HEX40.fullmatch(head):
         return "GitHub did not return the head of pull request #%s, so its checks cannot be read" % number, None
     if pull.get("state") != "open" or pull.get("merged"):
         return "pull request #%s is not open" % number, head
     runs = api("repos/%s/commits/%s/check-runs?per_page=100" % (repo, head))
-    listed = (runs or {}).get("check_runs")
-    total = (runs or {}).get("total_count")
-    if not isinstance(listed, list) or not isinstance(total, int) or len(listed) != total:
+    runs = runs if isinstance(runs, dict) else {}
+    listed, total = runs.get("check_runs"), runs.get("total_count")
+    if not isinstance(listed, list) or not isinstance(total, int) or len(listed) != total or not all(isinstance(r, dict) for r in listed):
         return "the checks of head %s cannot be read in full" % head[:7], head
     if not total:
         return "head %s has no CI run" % head[:7], head
-    bad = sorted({str(r.get("name")) for r in listed if not isinstance(r, dict) or r.get("status") != "completed"
-                  or r.get("conclusion") not in GREEN})
+    bad = sorted({str(r.get("name")) for r in listed if r.get("status") != "completed" or r.get("conclusion") not in GREEN})
     if bad:
         return "CI is not green on head %s (%s)" % (head[:7], ", ".join(bad)), head
-    ran = {r.get("name") for r in listed if isinstance(r.get("app"), dict) and r["app"].get("slug") == "github-actions"}
-    missing = [n for n in REQUIRED if n not in ran]
+    ran = {r.get("name") for r in listed if isinstance(r.get("app"), dict) and r["app"].get("slug") == "github-actions"
+           and r.get("conclusion") == "success"}
+    need = list(REQUIRED)
+    name, paths = CONDITIONAL
+    files = api("repos/%s/pulls/%s/files?per_page=100" % (repo, number))
+    if not isinstance(files, list) or not all(isinstance(f, dict) and isinstance(f.get("filename"), str) for f in files):
+        return "the files of pull request #%s cannot be read, so the required checks cannot be told" % number, head
+    if len(files) >= 100 or any(f["filename"].startswith(paths) for f in files):
+        need.append(name)
+    missing = [n for n in need if n not in ran]
     if missing:
-        return "head %s has no GitHub Actions run of the required checks (%s)" % (head[:7], ", ".join(missing)), head
+        return "head %s has no successful GitHub Actions run of the required checks (%s)" % (head[:7], ", ".join(missing)), head
     status = api("repos/%s/commits/%s/status" % (repo, head))
     if not isinstance(status, dict) or (status.get("total_count") and status.get("state") != "success"):
         return "a commit status of head %s is not success" % head[:7], head

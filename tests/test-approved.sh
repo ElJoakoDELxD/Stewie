@@ -291,7 +291,7 @@ echo
 echo "=== one approval can merge many pull requests, or only those it names ==="
 git -C "${R}" remote set-url origin https://github.com/o/r
 git -C "${R}" remote set-url --push origin "${TMP}/origin.git"
-FB="${TMP}/fakebin"; mkdir -p "${FB}"; MODE="${TMP}/ci-mode"; echo green > "${MODE}"
+FB="${TMP}/fakebin"; mkdir -p "${FB}"; MODE="${TMP}/ci-mode"; echo green > "${MODE}"; FILES="${TMP}/files-mode"; echo code > "${FILES}"
 printf '%s\n' "#!/usr/bin/env bash" > "${FB}/gh"
 cat >> "${FB}/gh" <<FAKE
 mode="\$(cat "${MODE}")"
@@ -300,6 +300,8 @@ mode="\$(cat "${MODE}")"
 path="\$2"
 sha() { printf '%040x' "\$1"; }
 case "\${path}" in
+  repos/o/r/pulls/*/files*)
+    if [[ "\$(cat "${FILES}")" == code ]]; then echo '[{"filename":"README.md"},{"filename":"tests/x.sh"}]'; else echo '[{"filename":"README.md"}]'; fi ;;
   repos/o/r/pulls/*)
     n="\${path##*/}"; state=open; [[ "\${mode}" == closed ]] && state=closed
     printf '{"state":"%s","merged":false,"head":{"sha":"%s"}}' "\${state}" "\$(sha "\${n}")" ;;
@@ -312,7 +314,8 @@ case "\${path}" in
       norequired) echo '{"total_count":1,"check_runs":[{"name":"lint","app":{"slug":"github-actions"},"status":"completed","conclusion":"success"}]}' ;;
       nomutation) echo '{"total_count":1,"check_runs":[{"name":"check","app":{"slug":"github-actions"},"status":"completed","conclusion":"success"}]}' ;;
       foreignapp) echo '{"total_count":2,"check_runs":[{"name":"check","app":{"slug":"other"},"status":"completed","conclusion":"success"},{"name":"mutation","app":{"slug":"other"},"status":"completed","conclusion":"success"}]}' ;;
-      *) echo '{"total_count":2,"check_runs":[{"name":"check","app":{"slug":"github-actions"},"status":"completed","conclusion":"success"},{"name":"mutation","app":{"slug":"github-actions"},"status":"completed","conclusion":"skipped"}]}' ;;
+      skippedmut) echo '{"total_count":2,"check_runs":[{"name":"check","app":{"slug":"github-actions"},"status":"completed","conclusion":"success"},{"name":"mutation","app":{"slug":"github-actions"},"status":"completed","conclusion":"skipped"}]}' ;;
+      *) echo '{"total_count":2,"check_runs":[{"name":"check","app":{"slug":"github-actions"},"status":"completed","conclusion":"success"},{"name":"mutation","app":{"slug":"github-actions"},"status":"completed","conclusion":"success"}]}' ;;
     esac ;;
   repos/o/r/commits/*/status)
     if [[ "\${mode}" == status-bad ]]; then echo '{"total_count":1,"state":"failure"}'; else echo '{"total_count":0,"state":"pending"}'; fi ;;
@@ -548,10 +551,17 @@ pinned O/R; fresh
 want PASS  "gh pr merge https://github.com/o/r/pull/13"
 unset STEWIE_GUARDS
 echo "--- the required checks must have run, by name, in GitHub Actions"
-for mode in norequired nomutation foreignapp; do
+for mode in norequired nomutation foreignapp skippedmut; do
   setci "${mode}"; fresh; want BLOCK "${M1}"
 done
-setci green
+echo "--- the mutation check is required only where its workflow runs"
+setci nomutation; echo docs > "${FILES}"; fresh
+want PASS  "${M1}"
+setci norequired; fresh
+want BLOCK "${M1}"
+setci skippedmut; fresh
+want PASS  "${M1}"
+echo code > "${FILES}"; setci green
 
 echo
 echo "=== in a project thread, the person's words come inside a wake ==="
