@@ -14,7 +14,7 @@ fr() { python3 -I "${R}/tools/fragments.py" "$@"; }
 
 for n in a b; do
   git -C "${R}" checkout -q -b "pr-${n}" main
-  frag "pr-${n}" "+10" "-3" "Note ${n}."
+  frag "pr-${n}" "+10" "-3" "Note ${n}. Path \\d and \\1."
   git -C "${R}" add -A && git -C "${R}" commit -q -m "pr ${n}"
 done
 git -C "${R}" checkout -q main
@@ -29,7 +29,7 @@ rm "${R}/changelog.d/bad.md"
 check "release needs X.Y.Z"         "! fr release 1.0 >/dev/null 2>&1"
 check "release runs"                "fr release 1.2.3"
 check "the heading is the version"  "grep -qx '## 1.2.3' '${R}/CHANGELOG.md' && ! grep -q Unreleased '${R}/CHANGELOG.md'"
-check "new notes precede old ones"  "[[ \"\$(grep -n -E 'Note a|Old note' '${R}/CHANGELOG.md' | cut -d: -f2 | tr '\n' ' ')\" == 'Note a. Old note. ' ]]"
+check "new notes precede old ones"  "[[ \"\$(grep -n -E 'Note a|Old note' '${R}/CHANGELOG.md' | cut -d: -f2 | tr '\n' ' ')\" == 'Note a. Path \\d and \\1. Old note. ' ]]"
 check "the bases moved"             "grep -qx 'BASE_START=1020' '${R}/tests/sizes.sh' && grep -qx 'BASE_WORDS=4994' '${R}/tests/sizes.sh'"
 check "the fragments are gone"      "[[ -z \"\$(ls '${R}/changelog.d')\" ]]"
 

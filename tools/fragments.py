@@ -39,7 +39,7 @@ def release(version):
         log = f.read()
     notes = "\n\n".join(f[3] for f in frags)
     if re.search(r"^## Unreleased$", log, re.M):
-        log = re.sub(r"^## Unreleased\n\n?", "## %s\n\n%s\n\n" % (version, notes), log, count=1, flags=re.M)
+        log = re.sub(r"^## Unreleased\n\n?", lambda m: "## %s\n\n%s\n\n" % (version, notes), log, count=1, flags=re.M)
     else:
         log = re.sub(r"^## ", lambda m: "## %s\n\n%s\n\n## " % (version, notes), log, count=1, flags=re.M)
     sizes_path = os.path.join(ROOT, "tests", "sizes.sh")
