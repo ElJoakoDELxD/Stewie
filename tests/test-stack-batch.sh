@@ -17,15 +17,18 @@ tool="${STEWIE}/tools/stack-batch.sh"
 
 bash "${tool}" main pr-a pr-b pr-c > "${TMP}/ok.out" 2>&1
 check "an ordered batch stacks"               "[[ \$? -eq 0 ]] && grep -q '^ok  pr-c' '${TMP}/ok.out'"
-check "each head holds the one before"        "git merge-base --is-ancestor stack/pr-a stack/pr-b && git merge-base --is-ancestor stack/pr-b stack/pr-c"
+check "a stacked head holds the one before"   "git merge-base --is-ancestor stack/pr-a stack/pr-b"
+check "an independent head stands on the base" "! git merge-base --is-ancestor stack/pr-a stack/pr-c && git merge-base --is-ancestor origin/main stack/pr-c"
 check "it prints a lease push for each"       "[[ \$(grep -c 'force-with-lease' '${TMP}/ok.out') -eq 3 ]]"
+check "files in common make one group, others stand alone" "grep -q 'share files.*pr-a pr-b' '${TMP}/ok.out' && grep -q 'independent.*pr-c' '${TMP}/ok.out'"
+check "the combined state is built"            "grep -q '^ok  batch/combined' '${TMP}/ok.out' && git cat-file -e batch/combined:f3 && git show batch/combined:f2 | grep -qx c10"
 check "it pushes nothing itself"              "[[ \$(git ls-remote '${O}' 'stack/*' | wc -l) -eq 0 ]]"
 
 git checkout -q main
 git merge -q --squash origin/pr-a >/dev/null 2>&1; git commit -qm a-squashed
 check "squashing the first leaves the second mergeable" "git merge -q --squash stack/pr-b >/dev/null 2>&1 && git commit -qm b-squashed"
 check "and the third"                          "git merge -q --squash stack/pr-c >/dev/null 2>&1 && git commit -qm c-squashed"
-check "the merged tree is the stack's top"    "git diff --quiet HEAD stack/pr-c"
+check "the merged tree is the combined state" "git diff --quiet HEAD batch/combined"
 
 git checkout -q main; git reset -q --hard origin/main
 bash "${tool}" main pr-a pr-x > "${TMP}/bad.out" 2>&1
