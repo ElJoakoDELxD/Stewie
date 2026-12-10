@@ -1,0 +1,12 @@
+One file per pull request: changelog.d/<topic>.md. Never edit CHANGELOG.md or the
+BASE_* lines of tests/sizes.sh in a pull request; only the release does.
+
+---
+start: +0
+words: +0
+---
+One paragraph: what changed, and why.
+
+start = signed change in bytes read at start; words = signed change in the
+whole-system word budget. tests/sizes.sh adds them to its bases and checks the
+result. Details: tools/fragments.py.
