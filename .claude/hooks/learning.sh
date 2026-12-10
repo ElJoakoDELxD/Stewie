@@ -40,5 +40,5 @@ for line in open(sys.argv[1], encoding="utf-8", errors="replace"):
                 due = False
 sys.exit(0 if due else 1)
 PY
-reason="Learning review due (learning.sh): before you finish, launch one Agent call whose description starts with \"Learning review\", on the supervisor tier, read-only, in the background, telling it to follow ${root}/.claude/hooks/learning.md on the transcript ${transcript}, with the agent's rules in ${file} and ${root}/.agent/memory/core.md. When it answers, judge each item, adopt or drop it with a reason, and tell the person in plain words what was adopted."
+reason="Learning review due (learning.sh): before you finish, launch one Agent call whose description starts with \"Learning review\", on the supervisor tier, read-only, in the background, telling it to follow ${root}/.claude/hooks/learning.md on the transcript ${transcript}, with the agent's rules in ${file} and ${root}/.agent/memory/core.md. When it answers, judge each item, and propose to the person in plain words the ones worth adopting, each with its reason; adopt none before they agree."
 python3 -I -c 'import json, sys; print(json.dumps({"decision": "block", "reason": sys.argv[1]}))' "${reason}"
