@@ -57,6 +57,7 @@ def load(name):
 
 git_calls = load("git_calls")
 GIT = shutil.which("git", path=SYSPATH) or "/usr/bin/git"
+GH = shutil.which("gh", path=SYSPATH) or "/usr/bin/gh"
 
 
 def git(where, *args):
@@ -158,33 +159,58 @@ def push(c, cwd, moved, command):
 
 
 PR_VALUED = {"-b", "--body", "-F", "--body-file", "-t", "--subject", "--match-head-commit", "-A", "--author-email"}
-MERGE_ACT = re.compile(r"a merge of (?:pull request #([0-9]+)|a pull request)", re.ASCII)
 PR_BOOLEAN = {"-s", "-m", "-r", "-d", "--squash", "--merge", "--rebase", "--delete-branch", "--auto", "--admin", "--disable-auto"}
+PR_URL = re.compile(r"https://github\.com/([^/\s]+)/([^/\s]+)/pull/([0-9]+)/?")
+REST_PULL = re.compile(r"(?:https://api\.github\.com)?/?repos/([^/\s?#'\"]+)/([^/\s?#'\"]+)/pulls/([0-9]+)/(merge|update-branch)/?")
+LOOSE_PULL = re.compile(r"/pulls/[^/\s]+/(?:merge|update-branch)/?$")
+RETARGET_ENV = re.compile(r"\bGH_(?:REPO|HOST)=")
+ORIGIN = re.compile(r"(?:https://(?:[^@/\s]+@)?github\.com/|git@github\.com:|ssh://git@github\.com/"
+                    r"|https?://(?:[^@/\s]+@)?(?:127\.0\.0\.1|localhost)(?::[0-9]+)?/git/)([^/\s]+)/([^/\s]+?)(?:\.git)?/?")
+HEX40 = re.compile(r"[0-9a-f]{40}")
+REVIEWER = "malicious-code-review"
+GREEN = {"success", "neutral", "skipped"}
+REQUIRED = ("check",)
+CONDITIONAL = ("mutation", (".claude/hooks/", ".claude/settings.json", ".github/workflows/mutation.yml", "tools/", "tests/",
+                            "knowledge/lessons/", "rules/", "memory/_example/"))
+PIN = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 
 
-def merge_act(number):
-    return "a merge of pull request #%s" % number if re.fullmatch(r"[0-9]+", str(number)) else "a merge of a pull request"
+class Act(str):
+
+    def __new__(cls, text, kind=None, number=None, repo=None, moved=False):
+        self = super().__new__(cls, text)
+        self.kind, self.number, self.repo, self.moved = kind, number, repo, moved
+        return self
 
 
-def pr_merge_number(args):
-    number, skip = None, False
+def merge_act(number, repo=None, moved=False, kind="merge"):
+    ok = re.fullmatch(r"[0-9]+", str(number)) is not None
+    what = "a merge of" if kind == "merge" else "a branch update of"
+    return Act(what + (" pull request #%s" % number if ok else " a pull request"), kind, str(number) if ok else None, repo, moved)
+
+
+def pr_merge_target(args):
+    target, skip = None, False
     for a in args:
         if skip:
             skip = False
         elif a in PR_VALUED:
             skip = True
         elif a.startswith("-") and a not in PR_BOOLEAN:
-            return None
-        elif not a.startswith("-") and number is None:
-            m = re.fullmatch(r"[0-9]+|https://[^/\s]+/[^/\s]+/[^/\s]+/pull/([0-9]+)/?", a)
-            number = (m.group(1) or m.group(0)) if m else None
-            if not m:
-                return None
-    return number
+            return None, None
+        elif not a.startswith("-") and target is None:
+            if re.fullmatch(r"[0-9]+", a):
+                target = (a, None)
+            elif PR_URL.fullmatch(a):
+                owner, repo, number = PR_URL.fullmatch(a).groups()
+                target = (number, owner + "/" + repo)
+            else:
+                return None, None
+    return target or (None, None)
 
 
-def gh(words, command):
-    head, i, retargeted = [words[0]], 1, False
+def gh(words, command, moved=False):
+    head, i, retargeted = [words[0]], 1, bool(RETARGET_ENV.search(command))
     while i < len(words) and words[i].startswith("-"):
         retargeted = True
         i += 1 if "=" in words[i] or words[i] not in ("-R", "--repo", "--hostname") else 2
@@ -198,7 +224,8 @@ def gh(words, command):
     if retargeted and words[1:3] == ["pr", "merge"]:
         return merge_act(None)
     if words[1:3] == ["pr", "merge"]:
-        return merge_act(pr_merge_number(words[3:]))
+        number, repo = pr_merge_target(words[3:])
+        return merge_act(number, repo, moved)
     if tuple(words[1:3]) in GH_SUB or words[1:3] == ["repo", "deploy-key"] and words[3:4] in (["add"], ["delete"]):
         return "gh " + " ".join(words[1:3]) + ", a merge, release, or change to the repository, its rules or its secrets"
     if words[1:2] != ["api"]:
@@ -226,16 +253,26 @@ def gh(words, command):
     if not write:
         return None
     if any("$" in p for p in paths):
+        if any(re.search(r"pulls/\S*(?:merge|update-branch)", p) for p in paths):
+            return merge_act(None)
         return "a write through gh api to an endpoint that cannot be read"
     if any(p.strip("/") == "graphql" for p in paths):
+        if re.search(r"\b(?:mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest)\b", command):
+            return merge_act(None)
         if files or GH_MUTATION.search(command):
             return "a merge or ref change through gh api graphql"
         return None
     branch = re.search(r"\bbranch=([\w./-]+)", " ".join(rest))
     for p in paths:
-        m = re.fullmatch(r"/?repos/[^/\s?#]+/[^/\s?#]+/pulls/([0-9]+)/(?:merge|update-branch)/?", p)
+        m = REST_PULL.fullmatch(p)
         if m:
-            return merge_act(m.group(1))
+            owner, repo, number, what = m.groups()
+            where = None if (owner, repo) == ("{owner}", "{repo}") else owner + "/" + repo
+            if retargeted or any(w.startswith("--hostname") for w in rest):
+                return merge_act(None)
+            return merge_act(number, where, moved, "merge" if what == "merge" else "update")
+        if LOOSE_PULL.search(re.split(r"[?#]", p)[0]):
+            return merge_act(None)
         if "/contents/" in p and branch and not (SHARED.match(branch.group(1)) or branch.group(1) == "main"):
             continue
         if GH_PATH.search(p) or (method in ("PATCH", "PUT", "DELETE", "POST") and GH_REPO.match(p)):
@@ -328,7 +365,14 @@ def bash(command, cwd):
     if VARPUSH.search(text):
         acts.append("a push through a variable")
     if HTTP.search(text) and API_HOST.search(text) and HTTP_WRITE.search(text):
-        acts.append("a write to GitHub's API over HTTP")
+        found = list(REST_PULL.finditer(text))
+        if len(found) == 1 and "api.github.com" in text:
+            owner, repo, number, what = found[0].groups()
+            acts.append(merge_act(number, owner + "/" + repo, False, "merge" if what == "merge" else "update"))
+        elif found or re.search(r"/pulls/[^/\s]+/(?:merge|update-branch)\b|\bauto_merge\b", text):
+            acts.append(merge_act(None))
+        else:
+            acts.append("a write to GitHub's API over HTTP")
     try:
         moved = any(p["words"][0].split("/")[-1] in ("cd", "pushd", "popd") for p in git_calls.programs(data_heredocs_removed(text)))
     except ValueError:
@@ -341,7 +385,7 @@ def bash(command, cwd):
         elif prog == "attach" and words[1:2] == ["custodian"]:
             acts.append("attaching the custodian")
         elif prog == "gh":
-            act = gh(words, text)
+            act = gh(words, text, moved)
             if act:
                 acts.append(act)
     for c in calls:
@@ -397,7 +441,10 @@ def guarded(tool, tin, cwd):
         return []
     name, branch = m.group(1), str(tin.get("branch") or "")
     if name in ("merge_pull_request", "enable_pr_auto_merge", "update_pull_request_branch"):
-        return [merge_act(tin.get("pullNumber") or tin.get("pull_number") or tin.get("number"))]
+        owner, repo = tin.get("owner"), tin.get("repo")
+        where = owner + "/" + repo if isinstance(owner, str) and isinstance(repo, str) and owner and repo else "?"
+        number = tin.get("pullNumber") or tin.get("pull_number") or tin.get("number")
+        return [merge_act(number, where, False, "update" if name == "update_pull_request_branch" else "merge")]
     if name in ("push_files", "create_or_update_file", "delete_file") and (not branch or branch == "main" or SHARED.match(branch)):
         return ["a write to " + (branch or "the default branch")]
     if name == "create_branch" and SHARED.match(branch):
@@ -507,6 +554,147 @@ def spend(token, merge=None):
         return True
 
 
+def origin_repo(cwd):
+    m = ORIGIN.fullmatch(git(cwd, "remote", "get-url", "origin"))
+    return (m.group(1) + "/" + m.group(2)).lower() if m else None
+
+
+def pinned_repo():
+    guards = os.environ.get("STEWIE_GUARDS")
+    if not guards:
+        return None
+    try:
+        with open(os.path.join(os.path.realpath(guards), ".stewie-repo")) as f:
+            value = f.read().strip()
+    except OSError:
+        return "?"
+    return value.lower() if PIN.fullmatch(value) else "?"
+
+
+def api(path):
+    try:
+        out = subprocess.run([GH, "api", path], capture_output=True, text=True, timeout=10,
+                             env=dict(os.environ, PATH=SYSPATH, GH_PROMPT_DISABLED="1", NO_COLOR="1"))
+        data = json.loads(out.stdout) if out.returncode == 0 else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    return data
+
+
+def ci_problem(repo, number):
+    pull = api("repos/%s/pulls/%s" % (repo, number))
+    pull = pull if isinstance(pull, dict) else {}
+    head = (pull.get("head") or {}).get("sha")
+    if not isinstance(head, str) or not HEX40.fullmatch(head):
+        return "GitHub did not return the head of pull request #%s, so its checks cannot be read" % number, None
+    if pull.get("state") != "open" or pull.get("merged"):
+        return "pull request #%s is not open" % number, head
+    runs = api("repos/%s/commits/%s/check-runs?per_page=100" % (repo, head))
+    runs = runs if isinstance(runs, dict) else {}
+    listed, total = runs.get("check_runs"), runs.get("total_count")
+    if not isinstance(listed, list) or not isinstance(total, int) or len(listed) != total or not all(isinstance(r, dict) for r in listed):
+        return "the checks of head %s cannot be read in full" % head[:7], head
+    if not total:
+        return "head %s has no CI run" % head[:7], head
+    bad = sorted({str(r.get("name")) for r in listed if r.get("status") != "completed" or r.get("conclusion") not in GREEN})
+    if bad:
+        return "CI is not green on head %s (%s)" % (head[:7], ", ".join(bad)), head
+    ran = {r.get("name") for r in listed if isinstance(r.get("app"), dict) and r["app"].get("slug") == "github-actions"
+           and r.get("conclusion") == "success"}
+    need = list(REQUIRED)
+    name, paths = CONDITIONAL
+    files = api("repos/%s/pulls/%s/files?per_page=100" % (repo, number))
+    if not isinstance(files, list) or not all(isinstance(f, dict) and isinstance(f.get("filename"), str) for f in files):
+        return "the files of pull request #%s cannot be read, so the required checks cannot be told" % number, head
+    if len(files) >= 100 or any(f["filename"].startswith(paths) for f in files):
+        need.append(name)
+    missing = [n for n in need if n not in ran]
+    if missing:
+        return "head %s has no successful GitHub Actions run of the required checks (%s)" % (head[:7], ", ".join(missing)), head
+    status = api("repos/%s/commits/%s/status" % (repo, head))
+    if not isinstance(status, dict) or (status.get("total_count") and status.get("state") != "success"):
+        return "a commit status of head %s is not success" % head[:7], head
+    return None, head
+
+
+def text_of(content):
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(str(b.get("text", "")) for b in content if isinstance(b, dict))
+    return ""
+
+
+def reviewed(path, sha):
+    ids, verdicts = set(), []
+    try:
+        with open(path, "rb") as f:
+            for raw in f:
+                if REVIEWER.encode() not in raw:
+                    continue
+                try:
+                    e = json.loads(raw)
+                except ValueError:
+                    continue
+                content = (e.get("message") or {}).get("content") if isinstance(e, dict) and e.get("type") == "assistant" else None
+                for b in content if isinstance(content, list) else []:
+                    tin = b.get("input") if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") in ("Agent", "Task") else None
+                    if isinstance(tin, dict) and tin.get("subagent_type") == REVIEWER and sha in str(tin.get("prompt", "")) and not tin.get("run_in_background") and b.get("id"):
+                        ids.add(b["id"])
+        if not ids:
+            return False
+        with open(path, "rb") as f:
+            for raw in f:
+                if b"tool_result" not in raw or not any(i.encode() in raw for i in ids):
+                    continue
+                try:
+                    e = json.loads(raw)
+                except ValueError:
+                    continue
+                content = (e.get("message") or {}).get("content") if isinstance(e, dict) and e.get("type") == "user" else None
+                for b in content if isinstance(content, list) else []:
+                    if isinstance(b, dict) and b.get("type") == "tool_result" and b.get("tool_use_id") in ids:
+                        last = [x.strip(" *`\t") for x in text_of(b.get("content")).splitlines() if x.strip(" *`\t")]
+                        verdicts.append(last[-1] if last else "")
+    except OSError:
+        return False
+    return "CLEAN" in verdicts and not {"MISMATCH", "SUSPICIOUS", "MALICIOUS"} & set(verdicts)
+
+
+def merge_problem(act, cwd, transcript):
+    pin = pinned_repo()
+    if pin == "?":
+        return "the repository these guards were installed for is unreadable (STEWIE_GUARDS is set and its .stewie-repo is missing or invalid). Install the guards again"
+    actual = origin_repo(cwd)
+    truth = pin or actual
+    if not truth:
+        return "the origin remote of the working directory is not a GitHub repository it can read, so it cannot tell which repository this is"
+    if act.repo == "?":
+        return "the call names no repository"
+    if act.repo is None:
+        if actual != truth:
+            return "the origin of the working directory is %s, and the repository of these guards is %s" % (actual or "unreadable", truth)
+        if act.moved:
+            return "the call changes directory first, so it cannot tell which repository gh will use. Run it alone, or name the pull request by its full URL"
+        if [r for r in git(cwd, "remote").split() if r != "origin"]:
+            return "this clone has other remotes, so gh may pick another repository. Name the pull request by its full URL"
+        if [v for v in git(cwd, "config", "--get-all", "remote.origin.gh-resolved").split() if v.lower() not in ("base", truth)]:
+            return "gh is set to resolve this clone to another repository. Name the pull request by its full URL"
+    elif act.repo.lower() != truth:
+        return "it is in %s, and the repository here is %s" % (act.repo, truth)
+    if not act.number:
+        return "its number cannot be read (a branch name, a flag, GraphQL or an unreadable path). Name the pull request by its number"
+    if act.kind != "merge":
+        return None
+    problem, head = ci_problem(truth, act.number)
+    if problem:
+        return problem
+    if not reviewed(transcript, head):
+        return ("this chat holds no malicious-code-review of head %s that ends in CLEAN. Run the reviewer in the foreground, "
+                "with the full head sha in its prompt, on the diff of the pull request; a push after the review needs a new one" % head)
+    return None
+
+
 def main(raw):
     data = json.loads(raw)
     acts = guarded(data.get("tool_name", ""), data.get("tool_input") or {}, data.get("cwd") or ".")
@@ -519,8 +707,13 @@ def main(raw):
     if len(acts) > 1:
         print("BLOCKED by approved.py: one guarded act per call, and this call has " + str(len(acts)) + ": " + "; ".join(acts) + ". Split it.", file=sys.stderr)
         return 2
-    merged = MERGE_ACT.fullmatch(acts[0])
-    number = merged.group(1) if merged else None
+    merged = getattr(acts[0], "kind", None) is not None
+    number = acts[0].number if merged else None
+    if merged:
+        why = merge_problem(acts[0], data.get("cwd") or ".", data.get("transcript_path") or "")
+        if why:
+            print("BLOCKED by approved.py: " + acts[0] + " cannot pass: " + why + ". No approval changes this.", file=sys.stderr)
+            return 2
     try:
         found = approval(data.get("transcript_path") or "")
         token, named = found or (None, None)
