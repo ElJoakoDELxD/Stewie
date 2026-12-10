@@ -536,7 +536,10 @@ fresh
 want PASS  '{"owner":"o","repo":"r","pullNumber":13}' mcp__github__merge_pull_request
 git -C "${R}" remote set-url origin https://github.com/o/r
 fresh
-want BLOCK "gh pr merge 13" "${O}"
+check "a number-only merge run in another clone blocks" '[[ "$(verdict "gh pr merge 13" Bash "${O}")" == BLOCK ]]'
+fresh
+check "the same merge in this clone passes" '[[ "$(verdict "gh pr merge 13")" == PASS ]]'
+fresh
 git -C "${R}" config url.https://github.com/evil/repo.insteadOf https://github.com/o/r
 want BLOCK "gh pr merge 13"
 git -C "${R}" config --unset url.https://github.com/evil/repo.insteadOf

@@ -654,7 +654,7 @@ def reviewed(path, sha):
                 content = (e.get("message") or {}).get("content") if isinstance(e, dict) and e.get("type") == "user" else None
                 for b in content if isinstance(content, list) else []:
                     if isinstance(b, dict) and b.get("type") == "tool_result" and b.get("tool_use_id") in ids:
-                        last = [l.strip(" *`\t") for l in text_of(b.get("content")).splitlines() if l.strip(" *`\t")]
+                        last = [x.strip(" *`\t") for x in text_of(b.get("content")).splitlines() if x.strip(" *`\t")]
                         verdicts.append(last[-1] if last else "")
     except OSError:
         return False
