@@ -12,4 +12,4 @@ elif (( percent >= 70 )); then band=70
 elif (( percent >= 50 )); then band=50
 else exit 0; fi
 
-echo "The context window is at least ${band}% full. Long chats cost more each turn and fail when the window fills: run the handoff now, and offer the person a new chat to continue (rules/ending-a-session.md)."
+echo "The context window is at least ${band}% full. Long chats cost more each turn and fail when the window fills: run the handoff now, and offer the person a new chat to continue (the handoff skill)."

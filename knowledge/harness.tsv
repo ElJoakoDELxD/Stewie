@@ -19,3 +19,4 @@ no-invoke	skills	Stop Claude from invoking a command on its own	/principal-appro
 record-format	-	undocumented	approved.py and the gatekeeper read "origin":{"kind":"human"} lines of the transcript
 environment-type	-	undocumented	isolation.sh reads CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE
 agent-failure	-	undocumented	whether a failed or timed-out agent hook blocks; onFailure is not offered for agent hooks
+subagent-id	hooks	When a subagent calls a tool, tool events such as `PreToolUse` and `PostToolUse` fire the same configured hooks as in the main conversation, and the input carries the `agent_id` and `agent_type`	approved.py (a subagent never spends an approval)
