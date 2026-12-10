@@ -42,7 +42,7 @@
       {
         "matcher": "^(Bash|mcp__.+__(merge_pull_request|enable_pr_auto_merge|update_pull_request_branch|push_files|create_or_update_file|delete_file|create_branch))$",
         "hooks": [
-          { "type": "command", "command": "python3 -I \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/lib/approved.py", "timeout": 20, "onFailure": "block" }
+          { "type": "command", "command": "python3 -I \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/lib/approved.py", "timeout": 45, "onFailure": "block" }
         ]
       },
       {
