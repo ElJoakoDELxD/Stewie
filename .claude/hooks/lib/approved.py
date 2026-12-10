@@ -169,6 +169,8 @@ ORIGIN = re.compile(r"(?:https://(?:[^@/\s]+@)?github\.com/|git@github\.com:|ssh
 HEX40 = re.compile(r"[0-9a-f]{40}")
 REVIEWER = "malicious-code-review"
 GREEN = {"success", "neutral", "skipped"}
+REQUIRED = ("check", "mutation")
+PIN = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
 
 
 class Act(str):
@@ -555,6 +557,18 @@ def origin_repo(cwd):
     return (m.group(1) + "/" + m.group(2)).lower() if m else None
 
 
+def pinned_repo():
+    guards = os.environ.get("STEWIE_GUARDS")
+    if not guards:
+        return None
+    try:
+        with open(os.path.join(os.path.realpath(guards), ".stewie-repo")) as f:
+            value = f.read().strip()
+    except OSError:
+        return "?"
+    return value.lower() if PIN.fullmatch(value) else "?"
+
+
 def api(path):
     try:
         out = subprocess.run([GH, "api", path], capture_output=True, text=True, timeout=10,
@@ -583,6 +597,10 @@ def ci_problem(repo, number):
                   or r.get("conclusion") not in GREEN})
     if bad:
         return "CI is not green on head %s (%s)" % (head[:7], ", ".join(bad)), head
+    ran = {r.get("name") for r in listed if isinstance(r.get("app"), dict) and r["app"].get("slug") == "github-actions"}
+    missing = [n for n in REQUIRED if n not in ran]
+    if missing:
+        return "head %s has no GitHub Actions run of the required checks (%s)" % (head[:7], ", ".join(missing)), head
     status = api("repos/%s/commits/%s/status" % (repo, head))
     if not isinstance(status, dict) or (status.get("total_count") and status.get("state") != "success"):
         return "a commit status of head %s is not success" % head[:7], head
@@ -634,25 +652,31 @@ def reviewed(path, sha):
 
 
 def merge_problem(act, cwd, transcript):
-    origin = origin_repo(cwd)
-    if not origin:
+    pin = pinned_repo()
+    if pin == "?":
+        return "the repository these guards were installed for is unreadable (STEWIE_GUARDS is set and its .stewie-repo is missing or invalid). Install the guards again"
+    actual = origin_repo(cwd)
+    truth = pin or actual
+    if not truth:
         return "the origin remote of the working directory is not a GitHub repository it can read, so it cannot tell which repository this is"
     if act.repo == "?":
         return "the call names no repository"
     if act.repo is None:
+        if actual != truth:
+            return "the origin of the working directory is %s, and the repository of these guards is %s" % (actual or "unreadable", truth)
         if act.moved:
             return "the call changes directory first, so it cannot tell which repository gh will use. Run it alone, or name the pull request by its full URL"
         if [r for r in git(cwd, "remote").split() if r != "origin"]:
             return "this clone has other remotes, so gh may pick another repository. Name the pull request by its full URL"
-        if [v for v in git(cwd, "config", "--get-all", "remote.origin.gh-resolved").split() if v.lower() not in ("base", origin)]:
+        if [v for v in git(cwd, "config", "--get-all", "remote.origin.gh-resolved").split() if v.lower() not in ("base", truth)]:
             return "gh is set to resolve this clone to another repository. Name the pull request by its full URL"
-    elif act.repo.lower() != origin:
-        return "it is in %s, and this clone's origin is %s" % (act.repo, origin)
+    elif act.repo.lower() != truth:
+        return "it is in %s, and the repository here is %s" % (act.repo, truth)
     if not act.number:
         return "its number cannot be read (a branch name, a flag, GraphQL or an unreadable path). Name the pull request by its number"
     if act.kind != "merge":
         return None
-    problem, head = ci_problem(origin, act.number)
+    problem, head = ci_problem(truth, act.number)
     if problem:
         return problem
     if not reviewed(transcript, head):

@@ -12,7 +12,7 @@ The person typed this command. It is the only yes that unlocks a guarded act, on
 - `/principal-approves 13 15` approves only the merges of those pull requests. Any other act stays blocked.
 - Anything else after the command (`13 x`, `all`) approves nothing.
 
-The hook, not this skill, tests readiness for every merge, whatever the approval names. It reads the head and its checks from GitHub at the call: the pull request must be open, in the origin repository of the clone, with at least one check run, all complete and green (success, neutral or skipped), and no failing commit status. It also needs a `malicious-code-review` run in this chat, in the foreground, whose prompt holds the full head sha and whose report ends in `CLEAN`; a report that ends in `MISMATCH`, `SUSPICIOUS` or `MALICIOUS` for that head blocks it, and a push after the review needs a new review. Name the pull request by its number or its full URL: a branch name, `-R`, GraphQL or a call that changes directory first cannot be read and is blocked. A blocked merge does not spend the approval.
+The hook, not this skill, tests every merge: the repository, green CI, and a `malicious-code-review` of the head that ends in `CLEAN` (details in `CHANGELOG.md`). Name the pull request by number or full URL. A blocked merge does not spend the approval.
 
 An approval is spent when the hook lets an act through, even if something else then stops it, and lapses when any other message arrives first, a relay or report included: review before asking. Each pull request spends its own number once; an approval never covers a merge and another kind of act. When you ask for a merge, list every pending pull request with one line on what it brings and its CI and review state; say what the bare command merges.
 

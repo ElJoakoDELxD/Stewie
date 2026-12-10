@@ -10,6 +10,8 @@ from pathlib import Path
 
 MARK = ".stewie-guards"
 COPIED = (".claude/hooks", "tools/bin", "knowledge/harness.tsv")
+ORIGIN = re.compile(r"(?:https://(?:[^@/\s]+@)?github\.com/|git@github\.com:|ssh://git@github\.com/"
+                    r"|https?://(?:[^@/\s]+@)?(?:127\.0\.0\.1|localhost)(?::[0-9]+)?/git/)([^/\s]+)/([^/\s]+?)(?:\.git)?/?")
 REF = re.compile(r'"\$CLAUDE_PROJECT_DIR"/\.claude/hooks/')
 
 
@@ -76,6 +78,10 @@ def main(argv):
         else:
             (dest / part).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source_repo / part, dest / part)
+    url = subprocess.run(["git", "-C", str(repo), "remote", "get-url", "origin"], capture_output=True, text=True).stdout.strip()
+    found = ORIGIN.fullmatch(url)
+    if found:
+        (dest / ".stewie-repo").write_text(found.group(1) + "/" + found.group(2) + "\n", encoding="utf-8")
     hooks = {event: [dict(g, hooks=[rewrite(h, repo, dest) for h in g["hooks"]]) for g in groups] for event, groups in source.get("hooks", {}).items()}
     hooks.setdefault("SessionStart", []).insert(0, {"hooks": [canary(repo, dest, commit)]})
     target = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "settings.json"

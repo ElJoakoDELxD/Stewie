@@ -305,11 +305,14 @@ case "\${path}" in
     printf '{"state":"%s","merged":false,"head":{"sha":"%s"}}' "\${state}" "\$(sha "\${n}")" ;;
   repos/o/r/commits/*/check-runs*)
     case "\${mode}" in
-      red) echo '{"total_count":2,"check_runs":[{"name":"a","status":"completed","conclusion":"success"},{"name":"b","status":"completed","conclusion":"failure"}]}' ;;
-      pending) echo '{"total_count":1,"check_runs":[{"name":"a","status":"in_progress","conclusion":null}]}' ;;
+      red) echo '{"total_count":2,"check_runs":[{"name":"check","app":{"slug":"github-actions"},"status":"completed","conclusion":"success"},{"name":"mutation","app":{"slug":"github-actions"},"status":"completed","conclusion":"failure"}]}' ;;
+      pending) echo '{"total_count":1,"check_runs":[{"name":"check","app":{"slug":"github-actions"},"status":"in_progress","conclusion":null}]}' ;;
       none) echo '{"total_count":0,"check_runs":[]}' ;;
-      partial) echo '{"total_count":2,"check_runs":[{"name":"a","status":"completed","conclusion":"success"}]}' ;;
-      *) echo '{"total_count":2,"check_runs":[{"name":"a","status":"completed","conclusion":"success"},{"name":"b","status":"completed","conclusion":"skipped"}]}' ;;
+      partial) echo '{"total_count":2,"check_runs":[{"name":"check","app":{"slug":"github-actions"},"status":"completed","conclusion":"success"}]}' ;;
+      norequired) echo '{"total_count":1,"check_runs":[{"name":"lint","app":{"slug":"github-actions"},"status":"completed","conclusion":"success"}]}' ;;
+      nomutation) echo '{"total_count":1,"check_runs":[{"name":"check","app":{"slug":"github-actions"},"status":"completed","conclusion":"success"}]}' ;;
+      foreignapp) echo '{"total_count":2,"check_runs":[{"name":"check","app":{"slug":"other"},"status":"completed","conclusion":"success"},{"name":"mutation","app":{"slug":"other"},"status":"completed","conclusion":"success"}]}' ;;
+      *) echo '{"total_count":2,"check_runs":[{"name":"check","app":{"slug":"github-actions"},"status":"completed","conclusion":"success"},{"name":"mutation","app":{"slug":"github-actions"},"status":"completed","conclusion":"skipped"}]}' ;;
     esac ;;
   repos/o/r/commits/*/status)
     if [[ "\${mode}" == status-bad ]]; then echo '{"total_count":1,"state":"failure"}'; else echo '{"total_count":0,"state":"pending"}'; fi ;;
@@ -511,6 +514,43 @@ setci green
 apn "13" | mk
 want BLOCK "gh api -X PUT repos/o/r/pulls/14/merge"
 want PASS  "gh api -X PUT repos/o/r/pulls/13/merge"
+setci green
+
+echo "--- the repository is fixed when the guards are installed, not read at the call"
+GD="${TMP}/guards"; mkdir -p "${GD}"; export STEWIE_GUARDS="${GD}"
+pinned() { printf '%s\n' "$1" > "${GD}/.stewie-repo"; }
+pinned o/r
+fresh
+want PASS  "gh pr merge 13"
+fresh
+git -C "${R}" remote set-url origin https://github.com/evil/repo
+want BLOCK "gh pr merge 13"
+want BLOCK "gh pr merge https://github.com/evil/repo/pull/13"
+want BLOCK '{"owner":"evil","repo":"repo","pullNumber":13}' mcp__github__merge_pull_request
+want BLOCK "gh api -X PUT repos/evil/repo/pulls/13/merge"
+want PASS  "gh pr merge https://github.com/o/r/pull/13"
+fresh
+want PASS  '{"owner":"o","repo":"r","pullNumber":13}' mcp__github__merge_pull_request
+git -C "${R}" remote set-url origin https://github.com/o/r
+fresh
+want BLOCK "gh pr merge 13" "${O}"
+git -C "${R}" config url.https://github.com/evil/repo.insteadOf https://github.com/o/r
+want BLOCK "gh pr merge 13"
+git -C "${R}" config --unset url.https://github.com/evil/repo.insteadOf
+for bad in "o/r/x" "" "o r" "--repo"; do
+  pinned "${bad}"; fresh
+  want BLOCK "gh pr merge 13"
+  want BLOCK "gh pr merge https://github.com/o/r/pull/13"
+done
+rm "${GD}/.stewie-repo"; fresh
+want BLOCK "gh pr merge 13"
+pinned O/R; fresh
+want PASS  "gh pr merge https://github.com/o/r/pull/13"
+unset STEWIE_GUARDS
+echo "--- the required checks must have run, by name, in GitHub Actions"
+for mode in norequired nomutation foreignapp; do
+  setci "${mode}"; fresh; want BLOCK "${M1}"
+done
 setci green
 
 echo
