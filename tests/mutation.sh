@@ -19,7 +19,7 @@ for p in open(listing, "rb").read().decode().split("\0"):
 ' "${work}/base" "${work}/files" || { echo "FAIL  the checkout could not be copied"; exit 1; }
 
 targets=("baseline -")
-for f in .claude/hooks/*.sh .claude/hooks/gatekeeper.md .claude/hooks/lib/*.sh .claude/hooks/lib/*.py tools/bin/* tools/*.py \
+for f in .claude/hooks/*.sh .claude/hooks/gatekeeper.md .claude/hooks/lib/*.sh .claude/hooks/lib/*.py tools/bin/* tools/*.py tools/*.sh \
          memory/_example/tools/sandbox/*.sh memory/_example/tools/sandbox/*/socat; do
   [[ -f "${f}" ]] && targets+=("code ${f}")
 done

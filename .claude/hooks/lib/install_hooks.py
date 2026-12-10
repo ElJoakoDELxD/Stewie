@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 MARK = ".stewie-guards"
+COPIED = (".claude/hooks", "tools/bin", "knowledge/harness.tsv")
 REF = re.compile(r'"\$CLAUDE_PROJECT_DIR"/\.claude/hooks/')
 
 
@@ -26,8 +27,8 @@ def unlock(path):
 def rewrite(hook, repo, dest):
     if hook.get("type") != "command":
         return dict(hook)
-    command = REF.sub(shlex.quote(str(dest / "hooks")) + "/", hook["command"])
-    return dict(hook, command="CLAUDE_PROJECT_DIR=" + shlex.quote(str(repo)) + " " + command)
+    command = REF.sub(shlex.quote(str(dest / ".claude" / "hooks")) + "/", hook["command"])
+    return dict(hook, command="CLAUDE_PROJECT_DIR=" + shlex.quote(str(repo)) + " STEWIE_REPO=" + shlex.quote(str(repo)) + " " + command)
 
 
 def canary(repo, dest, commit):
@@ -69,7 +70,12 @@ def main(argv):
         shutil.rmtree(dest)
     dest.mkdir(parents=True, exist_ok=True)
     (dest / MARK).write_text(commit + "\n", encoding="utf-8")
-    shutil.copytree(source_repo / ".claude" / "hooks", dest / "hooks")
+    for part in COPIED:
+        if (source_repo / part).is_dir():
+            shutil.copytree(source_repo / part, dest / part, ignore=shutil.ignore_patterns("__pycache__"))
+        else:
+            (dest / part).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(source_repo / part, dest / part)
     hooks = {event: [dict(g, hooks=[rewrite(h, repo, dest) for h in g["hooks"]]) for g in groups] for event, groups in source.get("hooks", {}).items()}
     hooks.setdefault("SessionStart", []).insert(0, {"hooks": [canary(repo, dest, commit)]})
     target = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "settings.json"
