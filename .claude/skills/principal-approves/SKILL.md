@@ -21,6 +21,7 @@ An approval is spent when the hook lets an act through, even if something else t
 
 Prepare a batch before you ask, in this order:
 1. Order the pull requests: dependencies first, then by number.
-2. Run `tools/stack-batch.sh BASE BRANCH...`. It groups the pull requests that change the same files. Each group is rebased in order, in local `stack/` branches, on the base; a pull request that shares no file stands alone. It then builds `batch/combined` and prints the lease pushes. It pushes nothing. On a conflict it names the branch and files; resolve that branch by hand.
-3. Push; the hook still judges each push. Every new head needs green CI and its own CLEAN `malicious-code-review`. Run `tests/run.sh`, `tests/sizes.sh` and `tests/lint.sh` on `batch/combined`: pull requests with no file in common can still break each other, and the combined state must pass before you ask.
-4. Ask once. Merge each group's pull requests in order; merge independent pull requests and separate groups in parallel (calls in one response). A squash leaves the next pull request of a stack mergeable, because it holds the same change.
+2. Run `tools/stack-batch.sh BASE BRANCH...`. It groups the pull requests that change the same files. In each group it merges the earlier head into the next, in a local `stack/` branch, and a pull request that shares no file stands alone. It then squash-merges all of them in order into `batch/combined`, as GitHub will. It pushes nothing.
+3. Never force-push: it needs its own approval. Push the printed commands. Every new head needs green CI and its own CLEAN `malicious-code-review`. Run `tests/run.sh`, `tests/sizes.sh` and `tests/lint.sh` on `batch/combined`: pull requests with no common file can still break each other.
+4. `SQUASH CONFLICT` means a pull request edits lines of an earlier one, and a squash of the earlier one would leave it in conflict. Fold them into one pull request (close the others, name them), or ask the person to allow merge commits for that stack.
+5. Ask once. Merge each group's pull requests in order; merge independent pull requests and groups in parallel (calls in one response).

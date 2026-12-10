@@ -28,7 +28,7 @@ while (( changed )); do
   done
 done
 
-pushes=(); tips=(); n=0
+pushes=(); order=(); n=0
 for g in "${!branches[@]}"; do
   members=()
   for i in "${!branches[@]}"; do [[ "${group[i]}" == "${g}" ]] && members+=("${branches[i]}"); done
@@ -40,24 +40,32 @@ for g in "${!branches[@]}"; do
   for b in "${members[@]}"; do
     old="$(git rev-parse "origin/${b}")" || exit 1
     git checkout -q -B "stack/${b}" "${old}" || exit 1
-    if ! git rebase -q "${prev}" >/dev/null 2>&1; then
-      echo "CONFLICT  ${b} does not rebase on ${prev}:"
+    if ! git merge -q --no-edit "${prev}" >/dev/null 2>&1; then
+      echo "CONFLICT  ${b} does not merge with ${prev}:"
       git diff --name-only --diff-filter=U | sed 's/^/  /'
-      git rebase --abort
-      echo "Resolve ${b} by hand; its head will need a new review."
+      git merge --abort
+      echo "Resolve ${b} by hand in a merge commit; its head will need a new review."
       exit 1
     fi
-    echo "ok  ${b}: ${old:0:7} -> $(git rev-parse --short=7 HEAD)"
-    pushes+=("git push --force-with-lease=${b}:${old} origin stack/${b}:${b}")
+    new="$(git rev-parse HEAD)"
+    if [[ "${new}" == "${old}" ]]; then echo "ok  ${b}: no change"
+    else echo "ok  ${b}: ${old:0:7} -> ${new:0:7} (merge commit, a plain push)"; pushes+=("git push origin stack/${b}:${b}"); fi
+    order+=("stack/${b}")
     prev="stack/${b}"
   done
-  tips+=("${prev}")
 done
 
 git checkout -q -B batch/combined "origin/${base}" || exit 1
-for t in "${tips[@]}"; do
-  git merge -q --no-edit "${t}" >/dev/null 2>&1 || { echo "COMBINED CONFLICT  at ${t}"; git merge --abort; exit 1; }
+for t in "${order[@]}"; do
+  if ! git merge -q --squash "${t}" >/dev/null 2>&1; then
+    echo "SQUASH CONFLICT  ${t#stack/} cannot be squash-merged after the pull requests before it:"
+    git diff --name-only --diff-filter=U | sed 's/^/  /'
+    git reset -q --hard
+    echo "It edits lines that an earlier pull request in the batch changed. Fold it into one pull request with them, or merge that stack with merge commits."
+    exit 1
+  fi
+  git commit -q --allow-empty -m "${t#stack/}" || exit 1
 done
-echo "ok  batch/combined holds every group on ${base}: run tests/run.sh, tests/sizes.sh and tests/lint.sh there"
-echo "Push (groups in any order, each group in order); each new head needs CI and a CLEAN malicious-code-review:"
-printf '  %s\n' "${pushes[@]}"
+echo "ok  batch/combined holds every pull request squash-merged in order: run tests/run.sh, tests/sizes.sh and tests/lint.sh there"
+(( ${#pushes[@]} )) && { echo "Push (plain pushes only); each new head needs CI and a CLEAN malicious-code-review:"; printf '  %s\n' "${pushes[@]}"; }
+exit 0
