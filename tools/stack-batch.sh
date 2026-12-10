@@ -64,7 +64,8 @@ for t in "${order[@]}"; do
     echo "It edits lines that an earlier pull request in the batch changed. Fold it into one pull request with them, or merge that stack with merge commits."
     exit 1
   fi
-  git commit -q --allow-empty -m "${t#stack/}" || exit 1
+  GIT_AUTHOR_NAME=stack-batch GIT_AUTHOR_EMAIL=stack-batch@invalid GIT_COMMITTER_NAME=stack-batch GIT_COMMITTER_EMAIL=stack-batch@invalid \
+    git commit -q --allow-empty -m "batch squash ${t#stack/}" || exit 1
 done
 echo "ok  batch/combined holds every pull request squash-merged in order: run tests/run.sh, tests/sizes.sh and tests/lint.sh there"
 (( ${#pushes[@]} )) && { echo "Push (plain pushes only); each new head needs CI and a CLEAN malicious-code-review:"; printf '  %s\n' "${pushes[@]}"; }

@@ -27,7 +27,7 @@ check "no push uses force"                     "grep -q 'git push origin stack/p
 check "it pushes nothing itself"               "[[ \$(git ls-remote '${O}' 'stack/*' | wc -l) -eq 0 ]]"
 
 fresh
-check "squashing in order leaves each next one mergeable" "for b in pr-a pr-b pr-c; do git merge -q --squash stack/\${b} >/dev/null 2>&1 && git commit -qm \${b} || exit 1; done"
+check "squashing in order leaves each next one mergeable" "for b in pr-a pr-b pr-c; do git merge -q --squash stack/\${b} >/dev/null 2>&1 && git commit -qm squashed-\${b} || exit 1; done"
 check "the merged tree is the combined state"  "git diff --quiet HEAD batch/combined"
 
 fresh
@@ -40,7 +40,7 @@ bash "${tool}" main pr-a pr-y > "${TMP}/y.out" 2>&1; rc=$?
 check "a pull request that edits an earlier one's lines is caught before the merge" "[[ ${rc} -ne 0 ]] && grep -q 'SQUASH CONFLICT  pr-y' '${TMP}/y.out'"
 check "the combined branch is left clean"      "git diff --quiet && [[ ! -f .git/MERGE_HEAD ]]"
 fresh
-check "a squash of the first leaves the stacked one in conflict" "git merge -q --squash origin/pr-a >/dev/null 2>&1 && git commit -qm a && ! git merge -q --squash origin/pr-y >/dev/null 2>&1"
+check "a squash of the first leaves the stacked one in conflict" "git merge -q --squash origin/pr-a >/dev/null 2>&1 && git commit -qm 'squashed a' && ! git merge -q --squash origin/pr-y >/dev/null 2>&1"
 git reset -q --hard origin/main
 check "a merge commit of the first leaves it mergeable"         "git merge -q --no-ff -m a origin/pr-a >/dev/null 2>&1 && git merge -q --squash origin/pr-y >/dev/null 2>&1"
 
