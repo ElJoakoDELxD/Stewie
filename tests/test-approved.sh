@@ -311,6 +311,13 @@ want BLOCK "gh pr merge 14"
 want BLOCK "gh pr merge 130"
 want BLOCK "gh pr merge feat/x"
 want BLOCK "gh pr merge 13 -R other/repo"
+want BLOCK "gh pr merge -sb 13 14"
+want BLOCK "gh -R o/r pr merge 13"
+want BLOCK "gh --repo=o/r pr merge 13"
+want BLOCK "gh -R o/r release create v1"
+want PASS  "gh -R o/r pr view 13"
+want BLOCK "gh pr merge --unknown 13"
+want BLOCK "gh pr merge ١٣"
 want BLOCK "git push origin custodian"
 want BLOCK '{}' mcp__github__merge_pull_request
 want PASS  '{"pullNumber":15}' mcp__github__merge_pull_request

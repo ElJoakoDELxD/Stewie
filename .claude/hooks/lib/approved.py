@@ -158,11 +158,12 @@ def push(c, cwd, moved, command):
 
 
 PR_VALUED = {"-b", "--body", "-F", "--body-file", "-t", "--subject", "--match-head-commit", "-A", "--author-email"}
-MERGE_ACT = re.compile(r"a merge of (?:pull request #(\d+)|a pull request)")
+MERGE_ACT = re.compile(r"a merge of (?:pull request #([0-9]+)|a pull request)", re.ASCII)
+PR_BOOLEAN = {"-s", "-m", "-r", "-d", "--squash", "--merge", "--rebase", "--delete-branch", "--auto", "--admin", "--disable-auto"}
 
 
 def merge_act(number):
-    return "a merge of pull request #%s" % number if str(number).isdigit() else "a merge of a pull request"
+    return "a merge of pull request #%s" % number if re.fullmatch(r"[0-9]+", str(number)) else "a merge of a pull request"
 
 
 def pr_merge_number(args):
@@ -172,10 +173,10 @@ def pr_merge_number(args):
             skip = False
         elif a in PR_VALUED:
             skip = True
-        elif a in ("-R", "--repo") or a.startswith("--repo=") or (a.startswith("-R") and len(a) > 2):
+        elif a.startswith("-") and a not in PR_BOOLEAN:
             return None
         elif not a.startswith("-") and number is None:
-            m = re.fullmatch(r"\d+|https://[^/\s]+/[^/\s]+/[^/\s]+/pull/(\d+)/?", a)
+            m = re.fullmatch(r"[0-9]+|https://[^/\s]+/[^/\s]+/[^/\s]+/pull/([0-9]+)/?", a)
             number = (m.group(1) or m.group(0)) if m else None
             if not m:
                 return None
@@ -183,6 +184,13 @@ def pr_merge_number(args):
 
 
 def gh(words, command):
+    head, i, retargeted = [words[0]], 1, False
+    while i < len(words) and words[i].startswith("-"):
+        retargeted = True
+        i += 1 if "=" in words[i] or words[i] not in ("-R", "--repo", "--hostname") else 2
+    words = head + words[i:]
+    if retargeted and words[1:3] == ["pr", "merge"]:
+        return merge_act(None)
     if words[1:3] == ["pr", "merge"]:
         return merge_act(pr_merge_number(words[3:]))
     if tuple(words[1:3]) in GH_SUB or words[1:3] == ["repo", "deploy-key"] and words[3:4] in (["add"], ["delete"]):
@@ -408,7 +416,7 @@ def scope(text):
     words = [w for w in re.split(r"[\s,]+", text.strip()) if w]
     if not words:
         return None
-    if not all(re.fullmatch(r"#?[1-9]\d{0,8}", w) for w in words):
+    if not all(re.fullmatch(r"#?[1-9][0-9]{0,8}", w) for w in words):
         return False
     return {int(w.lstrip("#")) for w in words}
 
