@@ -8,6 +8,7 @@ agent-model	hooks	| `model` | no | Model to use for evaluation.	the gatekeeper h
 if-rule	hooks	`if` uses [permission rule syntax](https://code.claude.com/docs/en/permissions.md) to match against the tool name and arguments together	the gatekeeper hooks on git push and gh api
 transcript	hooks	| `transcript_path` | Path to conversation JSON.	approved.py, the gatekeeper
 stop-active	hooks	The `stop_hook_active` field is `true` when Claude Code is already continuing as a result of a stop hook.	the gatekeeper on Stop
+start-context	hooks	`SessionStart`, and `PostModelSwitch`**: Claude Code adds plain-text stdout as context	harness.sh, skills.sh, anchor.sh
 hooks-off	hooks	setting can't disable managed hooks from outside managed settings	guard-harness.sh
 stop-block	hooks	| `decision` | `"block"` prevents Claude from stopping. Omit to allow Claude to stop |	learn.sh on Stop
 precompact	hooks	When a PreCompact hook exits 0 and doesn't block, Claude Code uses its stdout as instructions for the compaction summary.	learn.sh on PreCompact
