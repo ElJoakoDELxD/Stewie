@@ -32,5 +32,15 @@ check "installing twice does not double the hooks" 'q "c=[h.get(\"command\",\"\"
 mkdir -p "${TMP}/home/keep"; : > "${TMP}/home/keep/file"
 check "a folder it did not make is left alone"    '! CLAUDE_CONFIG_DIR="${C}" "${STEWIE}/tools/bin/install-hooks" "${TMP}/home" >/dev/null 2>&1 && [[ -f "${TMP}/home/keep/file" ]]'
 
+P="${TMP}/pinned"; git init -q "${P}"; git -C "${P}" remote add origin https://github.com/o/r.git
+CLAUDE_CONFIG_DIR="${C}" "${STEWIE}/tools/bin/install-hooks" --repo "${P}" "${D}" >/dev/null
+check "the repository of the checkout is written beside the guards" '[[ "$(cat "${D}/.stewie-repo")" == "o/r" ]] && ! [[ "$(stat -c %A "${D}/.stewie-repo")" == *w* ]]'
+git -C "${P}" remote set-url origin https://example.com/o/r
+CLAUDE_CONFIG_DIR="${C}" "${STEWIE}/tools/bin/install-hooks" --repo "${P}" "${D}" >/dev/null
+check "no repository is written when the origin is not GitHub's" '[[ ! -e "${D}/.stewie-repo" ]]'
+git -C "${P}" remote set-url origin http://local_proxy@127.0.0.1:4455/git/Own/Repo
+CLAUDE_CONFIG_DIR="${C}" "${STEWIE}/tools/bin/install-hooks" --repo "${P}" "${D}" >/dev/null
+check "a cloud thread's loopback origin is read" '[[ "$(cat "${D}/.stewie-repo")" == "Own/Repo" ]]'
+
 chmod -R u+w "${D}"
 finish "install-hooks"
