@@ -441,6 +441,11 @@ print(json.dumps({"type":"user","message":{"content":[{"type":"tool_result","too
 want BLOCK "gh pr merge 25"
 { rev 26 malicious-code-review "$(sha 26)" "CLEAN" | head -1; line human "${APP}"; } > "${T}"
 want BLOCK "gh pr merge 26"
+python3 -I -c 'import json,sys
+print(json.dumps({"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_bg","name":"Agent","input":{"subagent_type":"malicious-code-review","run_in_background":True,"prompt":"head "+sys.argv[1]}}]}}))
+print(json.dumps({"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_bg","content":"CLEAN"}]}}))' "$(sha 27)" > "${TMP}/bg.jsonl"
+{ cat "${TMP}/bg.jsonl"; line human "${APP}"; } > "${T}"
+want BLOCK "gh pr merge 27"
 : > "${T}"; want BLOCK "gh pr merge 13"
 echo "--- the pull request must be in this clone's repository"
 fresh

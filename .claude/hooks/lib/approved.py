@@ -611,7 +611,7 @@ def reviewed(path, sha):
                 content = (e.get("message") or {}).get("content") if isinstance(e, dict) and e.get("type") == "assistant" else None
                 for b in content if isinstance(content, list) else []:
                     tin = b.get("input") if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") in ("Agent", "Task") else None
-                    if isinstance(tin, dict) and tin.get("subagent_type") == REVIEWER and sha in str(tin.get("prompt", "")) and b.get("id"):
+                    if isinstance(tin, dict) and tin.get("subagent_type") == REVIEWER and sha in str(tin.get("prompt", "")) and not tin.get("run_in_background") and b.get("id"):
                         ids.add(b["id"])
         if not ids:
             return False
