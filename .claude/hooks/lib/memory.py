@@ -11,7 +11,7 @@ import time
 import urllib.parse
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(os.environ.get("STEWIE_REPO") or Path(__file__).resolve().parents[3]).resolve()
 STORE = ROOT / ".memory"
 ARCH = re.compile(r"^(CLAUDE\.md|README\.md|CONTRIBUTING\.md|rules/.+\.md|knowledge/.+\.md|memory/_example/.+\.md"
                   r"|\.claude/(skills|agents)/.+\.md|\.claude/hooks/.+|\.claude/settings\.json|tools/bin/[^/]+"

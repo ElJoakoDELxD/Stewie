@@ -2,6 +2,7 @@
 
 set -uo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib/chat.sh"
+bin="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/tools/bin"
 session_id="" transcript_path=""
 eval "$(python3 -I -c '
 import json, shlex, sys
@@ -40,7 +41,7 @@ index_only() {
   local left
   left="$(git -C "${work}" diff --name-only --diff-filter=U 2>/dev/null)"
   [[ "${left}" == "memory/INDEX.md" ]] || return 1
-  stewie_timeout 5 "${root}/tools/bin/memory" index --list-only --memory "${work}/memory" >/dev/null 2>&1 || return 1
+  STEWIE_REPO="${root}" stewie_timeout 5 "${bin}/memory" index --list-only --memory "${work}/memory" >/dev/null 2>&1 || return 1
   ! grep -qE '^(<<<<<<<|>>>>>>>|=======$)' "${work}/memory/INDEX.md" 2>/dev/null && git -C "${work}" add memory/INDEX.md
 }
 [[ -n "$(norm "${canon}")" ]] || held "the canon could not be read, so origin cannot be told apart from it"

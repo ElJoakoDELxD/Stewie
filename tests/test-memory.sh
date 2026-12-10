@@ -88,18 +88,18 @@ echo
 echo "=== what stopped being true is found ==="
 N="${R}/scratch/notes"; mkdir -p "${N}"
 c1="$(git -C "${R}" rev-parse --short HEAD)"
-printf '# Notes\n\n- **Delegation.** The rule is `rules/ending-a-session.md`. (%s)\n- **Gone.** See `rules/no-such-rule.md`.\n' "${c1}" > "${N}/n.md"
+printf '# Notes\n\n- **Delegation.** The rule is `rules/creating-a-copy-or-an-agent.md`. (%s)\n- **Gone.** See `rules/no-such-rule.md`.\n' "${c1}" > "${N}/n.md"
 check "a fresh note is not stale"                '! mem stale --notes "${N}" | grep -q "Delegation"'
-printf '\nChanged.\n' >> "${R}/rules/ending-a-session.md"; git -C "${R}" commit -qam change
+printf '\nChanged.\n' >> "${R}/rules/creating-a-copy-or-an-agent.md"; git -C "${R}" commit -qam change
 c2="$(git -C "${R}" rev-parse --short HEAD)"
 out="$(mem stale --notes "${N}")"
-check "a changed source makes its note stale"    'grep -q "changed since: rules/ending-a-session.md" <<< "${out}"'
+check "a changed source makes its note stale"    'grep -q "changed since: rules/creating-a-copy-or-an-agent.md" <<< "${out}"'
 check "a missing path is reported"               'grep -q "missing path: rules/no-such-rule.md" <<< "${out}"'
-printf '# Later\n\n- **Rechecked.** `rules/ending-a-session.md` again. (%s, %s)\n' "${c2}" "${c1}" > "${N}/m.md"
+printf '# Later\n\n- **Rechecked.** `rules/creating-a-copy-or-an-agent.md` again. (%s, %s)\n' "${c2}" "${c1}" > "${N}/m.md"
 check "the newest commit a note cites is its base" '! mem stale --notes "${N}" | grep -q "/m.md"'
-printf 'Uncommitted.\n' >> "${R}/rules/ending-a-session.md"
-check "an uncommitted change makes a note stale" 'mem stale --notes "${N}" | grep -q "/m.md.*changed since: rules/ending-a-session.md"'
-git -C "${R}" checkout -q -- rules/ending-a-session.md
+printf 'Uncommitted.\n' >> "${R}/rules/creating-a-copy-or-an-agent.md"
+check "an uncommitted change makes a note stale" 'mem stale --notes "${N}" | grep -q "/m.md.*changed since: rules/creating-a-copy-or-an-agent.md"'
+git -C "${R}" checkout -q -- rules/creating-a-copy-or-an-agent.md
 
 echo
 echo "=== lessons come back by themselves ==="
