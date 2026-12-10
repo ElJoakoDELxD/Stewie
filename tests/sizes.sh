@@ -3,11 +3,16 @@
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 export LC_ALL=C
-MAX_START=6204
-BUDGET_WORDS=7635
+BASE_START=6204
+BASE_WORDS=7635
 MAX_RULE=200
 MAX_TOOL=600
 START_MEMORY=(memory/_example/memory/core.md memory/_example/memory/INDEX.md)
+
+deltas="$(python3 -I tools/fragments.py totals)" || { echo "FAIL  a fragment in changelog.d/ is malformed"; exit 1; }
+read -r delta_start delta_words <<< "${deltas}"
+MAX_START=$(( BASE_START + delta_start ))
+BUDGET_WORDS=$(( BASE_WORDS + delta_words ))
 
 tmp="$(mktemp -d)"; trap 'rm -rf "${tmp}"' EXIT
 canon="$(python3 -I -c 'import json; print(json.load(open(".claude/settings.json"))["env"]["STEWIE_CANON"])')"
@@ -36,7 +41,7 @@ PY
 [[ -f "${tmp}/canon/memory/_example/memory/INDEX.md" ]] || { echo "FAIL  the memory index could not be built"; exit 1; }
 loaded=$(( $(wc -c < CLAUDE.md) + $(printf '%s\n' "${hooks}" | wc -c) + $(printf '%s\n' "${listed}" | wc -c) + $(cd "${tmp}/canon" && cat "${START_MEMORY[@]}" | wc -c) ))
 
-words="$(files | tr '\0' '\n' | grep -E '\.md$' | grep -vE '^CHANGELOG\.md$|^memory/_example/' | tr '\n' '\0' | xargs -0 cat | wc -w)"
+words="$(files | tr '\0' '\n' | grep -E '\.md$' | grep -vE '^CHANGELOG\.md$|^changelog\.d/|^memory/_example/' | tr '\n' '\0' | xargs -0 cat | wc -w)"
 
 fail=0
 echo "read at start: ${loaded} bytes (ceiling ${MAX_START})"

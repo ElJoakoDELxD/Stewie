@@ -14,7 +14,7 @@ The person typed this command. It is the only yes that unlocks a guarded act, on
 
 The hook, not this skill, tests every merge: the repository, green CI, and a `malicious-code-review` of the head that ends in `CLEAN` (details in `CHANGELOG.md`). Name the pull request by number or full URL. A blocked merge does not spend the approval.
 
-An approval is spent when the hook lets an act through, even if something else then stops it, and lapses when any other message arrives first, a relay or report included: review before asking. Each pull request spends its own number once; an approval never covers a merge and another kind of act. When you ask for a merge, list every pending pull request with one line on what it brings and its CI and review state; say what the bare command merges.
+An approval is spent when the hook lets an act through, even if something else then stops it, and lapses when any other message arrives first, a relay or report included: review before asking. A batch merges one pull request after another, so no two may edit the same line: each adds `changelog.d/<topic>.md` and never edits `CHANGELOG.md` or the `BASE_*` lines of `tests/sizes.sh`. A conflict after a merge means a shared line was edited: fix that, not the guard. Each pull request spends its own number once; an approval never covers a merge and another kind of act. When you ask for a merge, list every pending pull request with one line on what it brings and its CI and review state; say what the bare command merges.
 
 1. Find what it approves: the named pull requests, the ready ones, or the single other open request. If none is open, ask; do nothing yet.
 2. Do only that, one call per act.

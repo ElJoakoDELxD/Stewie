@@ -1,0 +1,5 @@
+---
+start: +0
+words: +77
+---
+One `/principal-approves` can now merge a whole batch, because pull requests no longer collide. Each pull request adds its change note as its own file, `changelog.d/<topic>.md`, with the signed size changes it makes (`start` in bytes, `words`). It no longer edits the shared `## Unreleased` section of `CHANGELOG.md` or the `MAX_START` and `BUDGET_WORDS` lines of `tests/sizes.sh`, the two places where every batch used to conflict after its first merge. `tests/sizes.sh` now holds fixed bases (`BASE_START`, `BASE_WORDS`) and adds the fragments' sums to them, so the start ratchet and the word budget stay exact. `tools/fragments.py release X.Y.Z` folds the fragments into `CHANGELOG.md`, moves the bases and deletes the fragments; `changelog.d/` is not counted in the word budget. No guard is relaxed: a rebase still makes a new head that needs a new review and approval. `CONTRIBUTING.md`, `rules/changing-the-system.md` and the `principal-approves` skill say it. Bench: `tests/test-fragments.sh`. Pull requests already open must replace their `CHANGELOG.md` and `tests/sizes.sh` edits with a fragment.
