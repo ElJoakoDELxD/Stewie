@@ -18,3 +18,9 @@ An approval is spent when the hook lets an act through, even if something else t
 
 1. Find what it approves: the named pull requests, the ready ones, or the single other open request. If none is open, ask; do nothing yet.
 2. Do only that, one call per act.
+
+Prepare a batch before you ask, in this order:
+1. Order the pull requests: dependencies first, then by number.
+2. Run `tools/stack-batch.sh BASE BRANCH...`. It rebases each branch on the one before, in a local `stack/` branch, and prints the lease pushes. It pushes nothing. On a conflict it names the branch and files; resolve that branch by hand.
+3. Push in order; the hook still judges each push. Every new head needs green CI and its own CLEAN `malicious-code-review`. The last head holds the whole stack, so CI tests the combined state.
+4. Ask once. The bare command merges in that order. A squash of one pull request leaves the next one mergeable, because it holds the same change.
