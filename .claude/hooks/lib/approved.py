@@ -189,6 +189,12 @@ def gh(words, command):
         retargeted = True
         i += 1 if "=" in words[i] or words[i] not in ("-R", "--repo", "--hostname") else 2
     words = head + words[i:]
+    if words[1:2] == ["pr"]:
+        j = 2
+        while j < len(words) and words[j].startswith("-"):
+            retargeted = True
+            j += 1 if "=" in words[j] or words[j] not in ("-R", "--repo") else 2
+        words = words[:2] + words[j:]
     if retargeted and words[1:3] == ["pr", "merge"]:
         return merge_act(None)
     if words[1:3] == ["pr", "merge"]:
@@ -227,7 +233,7 @@ def gh(words, command):
         return None
     branch = re.search(r"\bbranch=([\w./-]+)", " ".join(rest))
     for p in paths:
-        m = re.search(r"/pulls/(\d+)/(?:merge|update-branch)/?$", p)
+        m = re.fullmatch(r"/?repos/[^/\s?#]+/[^/\s?#]+/pulls/([0-9]+)/(?:merge|update-branch)/?", p)
         if m:
             return merge_act(m.group(1))
         if "/contents/" in p and branch and not (SHARED.match(branch.group(1)) or branch.group(1) == "main"):
