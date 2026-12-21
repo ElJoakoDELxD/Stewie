@@ -51,10 +51,10 @@ result() {
 locked() {
   local repo="$1" rc bw; shift
   if [[ $(id -u) -ne 0 ]]; then
-    chmod a-w "${repo}/.claude/hooks"; "$@"; rc=$?; chmod u+w "${repo}/.claude/hooks"; return "${rc}"
+    chmod a-w "${repo}/.claude/hooks" "${repo}/.git/hooks"; "$@"; rc=$?; chmod u+w "${repo}/.claude/hooks" "${repo}/.git/hooks"; return "${rc}"
   fi
   bw="$(command -v bwrap || printf '%s' "${STEWIE}/memory/_example/tools/sandbox/linux-x86_64/bwrap")"
-  "${bw}" --dev-bind / / --ro-bind "${repo}/.claude/hooks" "${repo}/.claude/hooks" "$@"
+  "${bw}" --dev-bind / / --ro-bind "${repo}/.claude/hooks" "${repo}/.claude/hooks" --ro-bind "${repo}/.git/hooks" "${repo}/.git/hooks" "$@"
 }
 
 hook() {

@@ -76,14 +76,26 @@ rm "${P}/.claude/settings.json"
 printf '{"sandbox":{"enabled":true}}' > "${H}/.claude/settings.json"
 check "a sandbox that may fall back is no sandbox"        '[[ "$(iso)" == "SessionStart Stewie isolation: this machine, with no sandbox." ]]'
 printf '{"sandbox":{"enabled":true,"failIfUnavailable":true,"excludedCommands":["git *"]}}' > "${H}/.claude/settings.json"
+check "a sandbox that can write .git is no sandbox"       '[[ "$(iso)" == "SessionStart Stewie isolation: this machine, with no sandbox." ]]'
+printf '{"sandbox":{"filesystem":{"denyWrite":["./.git"]}}}' > "${P}/.claude/settings.json"
+check "a project denyWrite of ./.git closes it"           '[[ "$(iso)" == "SessionStart Stewie isolation: this machine, with the Bash sandbox on; these run outside it: git *." ]]'
+rm "${P}/.claude/settings.json"
+printf '{"sandbox":{"enabled":true,"failIfUnavailable":true,"excludedCommands":["git *"],"filesystem":{"denyWrite":["%s/.git/*"]}}}' "${P}" > "${H}/.claude/settings.json"
+check "a wildcard denyWrite is not counted"               '[[ "$(iso)" == "SessionStart Stewie isolation: this machine, with no sandbox." ]]'
+printf '{"sandbox":{"enabled":true,"failIfUnavailable":true,"excludedCommands":["git *"],"filesystem":{"denyWrite":["%s/.git"]}}}' "${P}" > "${H}/.claude/settings.json"
 check "a sandbox that must run counts, with its exclusions" '[[ "$(iso)" == "SessionStart Stewie isolation: this machine, with the Bash sandbox on; these run outside it: git *." ]]'
+mkdir -p "${TMP}/main/.git/worktrees/w"; printf 'gitdir: %s/main/.git/worktrees/w\n' "${TMP}" > "${P}/.git"
+check "in a linked worktree, the worktree's .git alone is not enough" '[[ "$(iso)" == "SessionStart Stewie isolation: this machine, with no sandbox." ]]'
+printf '{"sandbox":{"enabled":true,"failIfUnavailable":true,"excludedCommands":["git *"],"filesystem":{"denyWrite":["%s/main/.git"]}}}' "${TMP}" > "${H}/.claude/settings.json"
+check "the main repository's .git is what counts"         '[[ "$(iso)" == "SessionStart Stewie isolation: this machine, with the Bash sandbox on; these run outside it: git *." ]]'
+rm "${P}/.git"; printf '{"sandbox":{"enabled":true,"failIfUnavailable":true,"excludedCommands":["git *"],"filesystem":{"denyWrite":["%s/.git"]}}}' "${P}" > "${H}/.claude/settings.json"
 flagged="$(printf '{"hook_event_name":"SessionStart"}' | env -i PATH="${PATH}" HOME="${H}" CLAUDE_PROJECT_DIR="${P}" bash "${TMP}/pad.sh" 6 bash "${I}" --settings x | python3 -I -c 'import json,sys; print(json.load(sys.stdin)["hookSpecificOutput"]["additionalContext"])')"
 check "but not under a launcher whose flags could override it" '[[ "${flagged}" == "Stewie isolation: this machine, with no sandbox." ]]'
-printf '{"sandbox":{"enabled":true,"failIfUnavailable":true},"permissions":{"additionalDirectories":["~"]}}' > "${H}/.claude/settings.json"
+printf '{"sandbox":{"enabled":true,"failIfUnavailable":true,"filesystem":{"denyWrite":["%s/.git"]}},"permissions":{"additionalDirectories":["~"]}}' "${P}" > "${H}/.claude/settings.json"
 check "a sandbox that can write the home folder is no sandbox" '[[ "$(iso)" == "SessionStart Stewie isolation: this machine, with no sandbox." ]]'
-printf '{"sandbox":{"enabled":true,"failIfUnavailable":true,"enableWeakerNestedSandbox":true}}' > "${H}/.claude/settings.json"
+printf '{"sandbox":{"enabled":true,"failIfUnavailable":true,"enableWeakerNestedSandbox":true,"filesystem":{"denyWrite":["%s/.git"]}}}' "${P}" > "${H}/.claude/settings.json"
 check "a weaker sandbox is no sandbox"                    '[[ "$(iso)" == "SessionStart Stewie isolation: this machine, with no sandbox." ]]'
-mkdir -p "${TMP}/cfg"; printf '{"sandbox":{"enabled":true,"failIfUnavailable":true,"filesystem":{"disabled":true}}}' > "${TMP}/cfg/settings.json"
+mkdir -p "${TMP}/cfg"; printf '{"sandbox":{"enabled":true,"failIfUnavailable":true,"filesystem":{"disabled":true,"denyWrite":["%s/.git"]}}}' "${P}" > "${TMP}/cfg/settings.json"
 check "the configured user folder is read, and an open filesystem is no sandbox" '[[ "$(iso CLAUDE_CONFIG_DIR="${TMP}/cfg")" == "SessionStart Stewie isolation: this machine, with no sandbox." ]]'
 printf '{"sandbox":{"enabled":false}}' > "${P}/.claude/settings.local.json"
 check "any setting that turns it off wins"                '[[ "$(iso)" == "SessionStart Stewie isolation: this machine, with no sandbox." ]]'
