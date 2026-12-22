@@ -21,12 +21,14 @@ def _load(name):
 
 memory = _load("memory")
 queue = _load("queue")
+claims = _load("claims")
 
 BODY = re.compile(r"<message ([^>]*)>(.*?)</message>", re.S)
 BLOCK = re.compile(r"BLOCKED by ([\w.-]+)")
 CORRECTION = re.compile(
     r"\b(no es|no era|eso no|asi no|esta mal|incorrect[oa]|te dije|te pedi|otra vez|de nuevo|en vez de"
     r"|en lugar de|olvidaste|te falto|no hiciste|por que no|deja de|no hagas|equivocad[oa]"
+    r"|estas? segur[oa]|quise decir|me referia|no te pedi|are you sure|i meant|i didn'?t ask"
     r"|wrong|not what i|i said|i told you|i asked|again|instead|you forgot|you missed|incorrect"
     r"|why did you|why didn'?t you|don'?t|stop doing|that'?s not)\b")
 WORD = re.compile(r"\w+")
@@ -51,12 +53,19 @@ def principal(e):
     return text
 
 
+def arrived(e):
+    source = e.get("attachment") if e.get("type") == "attachment" else e
+    source = source if isinstance(source, dict) else {}
+    kind = (source.get("origin") or {}).get("kind")
+    return bool(kind) and (kind != "human" or memory.human(e) is not None and principal(e) is None)
+
+
 def tool_results(e):
     content = (e.get("message") or {}).get("content")
     for c in content if isinstance(content, list) else []:
-        if isinstance(c, dict) and c.get("type") == "tool_result" and c.get("is_error"):
+        if isinstance(c, dict) and c.get("type") == "tool_result":
             raw = c.get("content")
-            yield c.get("tool_use_id"), raw if isinstance(raw, str) else " ".join(
+            yield c.get("tool_use_id"), bool(c.get("is_error")), raw if isinstance(raw, str) else " ".join(
                 x.get("text", "") for x in raw or [] if isinstance(x, dict))
 
 
@@ -68,7 +77,7 @@ def tool_uses(e):
 
 
 def scan(path):
-    people, failures, uses = [], [], {}
+    people, failures, uses, turn = [], [], {}, {"calls": [], "arrived": False}
     try:
         for n, e in memory.transcript(path):
             if not isinstance(e, dict):
@@ -76,9 +85,16 @@ def scan(path):
             text = principal(e)
             if text is not None:
                 people.append((n, text))
+                turn = {"calls": [], "arrived": False}
+            elif arrived(e):
+                turn["arrived"] = True
             for uid, name, tin in tool_uses(e):
                 uses[uid] = (name, tin)
-            for uid, text in tool_results(e):
+            for uid, failed, text in tool_results(e):
+                if not failed:
+                    if uid in uses:
+                        turn["calls"].append(uses[uid])
+                    continue
                 m = BLOCK.search(text)
                 if m and text.startswith("PreToolUse:"):
                     failures.append((n, "blocked by " + m.group(1)))
@@ -87,7 +103,7 @@ def scan(path):
                     failures.append((n, "failed " + memory.failure(name, tin, text)))
     except (OSError, TypeError, ValueError):
         pass
-    return people, failures
+    return people, failures, turn
 
 
 def signals(people, failures, after):
@@ -148,6 +164,32 @@ def home(root):
     return "the place where this chat keeps its memory, one lesson per file"
 
 
+def unbacked(text, people, turn):
+    if turn["arrived"]:
+        return []
+    return claims.unbacked(text, people[-1][1] if people else "", turn["calls"])
+
+
+def size(path):
+    try:
+        return os.stat(path).st_size
+    except OSError:
+        return 0
+
+
+def loose_claims(path, text, people, turn):
+    found, seen = unbacked(text, people, turn), size(path)
+    for _ in range(4):
+        if not found:
+            break
+        time.sleep(0.15)
+        if size(path) != seen:
+            seen = size(path)
+            people, _, turn = scan(path)
+            found = unbacked(text, people, turn)
+    return found
+
+
 def on_stop(data, root):
     if data.get("stop_hook_active"):
         return 0
@@ -155,23 +197,32 @@ def on_stop(data, root):
     if not path or not session:
         return 0
     after = reviewed(session)
-    found = signals(*scan(path), after)
+    people, failures, turn = scan(path)
+    loose = []
+    if last_line(path) > after:
+        loose = loose_claims(path, str(data.get("last_assistant_message") or ""), people, turn)[:2]
+    found = ["your claim '%s', which no tool call since the person's message backs" % c[:120] for c in loose]
+    found += signals(people, failures, after)
     if not found:
         return 0
     mark(session, last_line(path))
-    reason = ("Stewie learning check: this turn holds %s. Before you end the turn, decide whether it teaches a lesson "
-              "that memory does not hold yet: the cause, not the symptom. If yes, write it as %s, and say so in one "
-              "line. If no, end the turn and say nothing about this check." % ("; ".join(found[:6]), home(root)))
-    print(json.dumps({"decision": "block", "reason": reason[:1500]}))
+    check = ("For each claim: check it now with a tool, or tell the person that it is unverified, and correct it if it was "
+             "wrong. " if loose else "")
+    reason = ("Stewie learning check: this turn holds %s. %sBefore you end the turn, look also for what leaves no signal: a "
+              "block routed around, a cost spent without asking, a question left unanswered, a term left unexplained; put "
+              "right what you find. Then decide whether it teaches a lesson that memory and the rules do not hold yet: the "
+              "cause, not the symptom. If yes, write it as %s, and say so in one line. If nothing needed fixing or "
+              "learning, end the turn and say nothing about this check." % ("; ".join(found[:6])[:800], check, home(root)))
+    print(json.dumps({"decision": "block", "reason": reason}))
     return 0
 
 
 def on_precompact(data, root):
     path, session = str(data.get("transcript_path") or ""), str(data.get("session_id") or "")
-    found = signals(*scan(path), 0) if path else []
+    found = signals(*scan(path)[:2], 0) if path else []
     lines = ["Stewie learning: keep in the summary, briefly, each correction or repeated request from the person, "
              "each blocked call with the rule that blocked it, each error that happened more than once, and each "
-             "lesson or memory file this chat wrote, by path."]
+             "lesson or memory file this chat wrote, by path. A claim no tool checked stays marked unverified."]
     if found:
         lines.append("Signals in this chat so far, already reviewed up to line %d: %s." % (reviewed(session), "; ".join(found[:30])))
     print("\n".join(lines)[:9000])
@@ -183,7 +234,7 @@ def on_session_end(data, root):
     folder = root / ".agent" / "memory" / "open"
     if not path or not session or not folder.is_dir() or folder.is_symlink():
         return 0
-    found = signals(*scan(path), reviewed(session))
+    found = signals(*scan(path)[:2], reviewed(session))
     if not found:
         return 0
     tag = hashlib.sha256(session.encode()).hexdigest()[:8]
