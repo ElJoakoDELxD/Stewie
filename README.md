@@ -21,7 +21,7 @@ The chat asks you at most four things: your assistant's name, the language to us
 
 Open a new chat on your repository's main branch (GitHub calls it the default branch). Never start one on an assistant's branch `agent/<name>`: that branch holds only the assistant's memory, without Stewie's rules, so a chat started there can only read and will ask you to start again on the main branch. With one assistant, the chat starts with it. With several, the chat asks which one; you can also ask it to create another. One chat works with one assistant from start to end.
 
-Every reply begins with a line in square brackets: the date and time, your assistant, where it is working, and the model that answered, when known. A ✓ at the end means the date matches what your assistant was told and the time runs on from its previous reply; without the ✓, it will ask you which is right.
+Every reply begins with a line in square brackets: the date and time, your assistant, where it is working, and the model that answered, when known. If the clock looks wrong, your assistant tells you.
 
 Your assistant saves as it goes. At the end of a chat, say you are done, or ask for a *handoff*: your assistant writes down where things stand and what comes next, so the next chat can continue.
 
