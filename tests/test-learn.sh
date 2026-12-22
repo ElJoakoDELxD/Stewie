@@ -3,7 +3,7 @@
 source "$(dirname "$0")/lib.sh"
 H="${STEWIE}/.claude/hooks/learn.sh"
 R="${TMP}/r"; mkdir -p "${R}/.agent/memory/lessons" "${R}/.agent/memory/open"
-export TMPDIR="${TMP}/state"; mkdir -p "${TMPDIR}"
+export TMPDIR="${TMP}/state" STEWIE_OFFLINE=1; mkdir -p "${TMPDIR}"
 
 log() {
   python3 -I - "$@" <<'PY'
@@ -18,14 +18,19 @@ for spec in sys.argv[2:]:
         out.append(dict(type="user", origin=dict(kind="human"), message=dict(role="user", content="<coordinator-relay>" + text + "</coordinator-relay>")))
     elif kind == "n":
         out.append(dict(type="user", origin=dict(kind="task-notification"), message=dict(role="user", content="<task-notification>" + text + "</task-notification>")))
+    elif kind == "t":
+        out.append(dict(type="assistant", message=dict(content=[dict(type="text", text=text)])))
+    elif kind == "g":
+        out.append(dict(type="assistant", message=dict(content=[dict(type="tool_use", id="t%d" % n, name="Agent", input=dict(model="opus", prompt=text))])))
+        out.append(dict(type="user", message=dict(content=[dict(type="tool_result", tool_use_id="t%d" % n, content="report")])))
     elif kind == "e":
         out.append(dict(type="assistant", message=dict(content=[dict(type="tool_use", id="t%d" % n, name="Edit", input=dict(file_path=text))])))
         out.append(dict(type="user", message=dict(content=[dict(type="tool_result", tool_use_id="t%d" % n, content="done")])))
     else:
         uid = "t%d" % n
-        cmd = text if kind in "fc" else "ls"
+        cmd, _, shown = text.partition("=") if kind == "o" else (text if kind in "fc" else "ls", "", "fine")
         out.append(dict(type="assistant", message=dict(content=[dict(type="tool_use", id=uid, name="Bash", input=dict(command=cmd))])))
-        body = {"b": "PreToolUse:Bash hook error: BLOCKED by %s: no" % text, "f": "Exit code 1\nfatal: not a git repository"}.get(kind, "fine")
+        body = {"b": "PreToolUse:Bash hook error: BLOCKED by %s: no" % text, "f": "Exit code 1\nfatal: not a git repository"}.get(kind, shown)
         out.append(dict(type="user", message=dict(content=[dict(type="tool_result", tool_use_id=uid, content=body, is_error=kind in "bf")])))
 open(sys.argv[1], "w").write("\n".join(json.dumps(e) for e in out) + "\n")
 PY
@@ -131,6 +136,77 @@ T="${TMP}/late.jsonl"; log "${T}" "p:fix it"; log "${TMP}/full.jsonl" "p:fix it"
 got="$(said "All tests pass." late)"; wait
 check "a transcript that lags is read again" '[[ -z "${got}" ]]'
 T="${TMP}/t1.jsonl"
+
+echo
+caught "a commit does not back a push" "I pushed the branch." "p:commit it and send it" "c:git commit -am fix"
+backed "a commit backs a commit" "I committed the fix." "p:save it" "c:git commit -am fix"
+backed "a push that was not made is not a claim" "No lo subí: main solo recibe pull requests." "p:sube los cambios" "c:ls"
+caught "an output that says failed backs no pass" "CI is green." "p:fix it" "o:cat ci.log=2 failed, 30 passed"
+backed "zero failed is a pass" "CI is green." "p:fix it" "o:cat ci.log=0 failed, 30 passed"
+backed "a later run that passes backs it" "All tests pass." "p:fix it" "o:pytest=1 failed" "o:pytest=32 passed"
+
+echo
+echo "=== the pyramid of reviewers: code, then the small model, then the large one ==="
+export STEWIE_OFFLINE=0 ASKED="${TMP}/asked"; mkdir -p "${TMP}/bin" "${ASKED}"
+printf "%s\n" "#!/usr/bin/env bash" > "${TMP}/bin/claude"
+cat >> "${TMP}/bin/claude" <<'SH'
+[[ "${SMALL}" == "down" ]] && exit 1
+model=""; args="$*"
+while (( $# )); do [[ "$1" == "--model" ]] && model="$2"; [[ "$1" == "--system-prompt" ]] && system="$2"; shift; done
+f="$(mktemp "${ASKED}/${model}.XXXXXX")"
+{ printf 'ARGS %s\n' "${args%%--system-prompt*}"; printf '%s\n' "${system}"; cat; } > "${f}"
+[[ "${model}" == *haiku* ]] && v="${SMALL}" || v="${LARGE}"
+printf '{"is_error":false,"result":"{\\"why\\": \\"reason of %s\\", \\"real\\": %s}","total_cost_usd":0.001,"usage":{"output_tokens":9}}' "${model}" "${v}"
+SH
+chmod +x "${TMP}/bin/claude"; PATH="${TMP}/bin:${PATH}"
+printf '# X\n\n## Always\n\n- Rule one stays whole.\n\n## Other\n\n- Not a rule for reviewers.\n' > "${R}/CLAUDE.md"
+printf '# Core\n\n- The standing decision.\n' > "${R}/.agent/memory/core.md"
+asked() { find "${ASKED}" -name "*$1*" | wc -l | tr -d ' '; }
+judge() { export SMALL="$1" LARGE="$2"; rm -f "${ASKED:?}"/*; got="$(reply "${@:3}")"; }
+judge true true "Here is the diff." "p:add a test" "a"
+check "a clean turn asks no model" '[[ -z "${got}" && "$(asked claude)" == 0 ]]'
+judge false true "All tests pass." "p:fix it" "a"
+check "a false alarm ends at the small model, in silence" '[[ -z "${got}" && "$(asked haiku)" == 1 && "$(asked sonnet)" == 0 ]]'
+judge true false "All tests pass." "p:fix it" "a"
+check "a claim the small model confirms needs no large one" '[[ "${got}" == *"All tests pass"*"reason of claude-haiku"* && "$(asked sonnet)" == 0 ]]'
+judge true false "Done another way." "p:push" "b:guard-main.sh" "c:git push x"
+check "a block goes up, and the large model can clear it" '[[ -z "${got}" && "$(asked haiku)" == 1 && "$(asked sonnet)" == 1 ]]'
+judge true true "Done another way." "p:push" "b:guard-main.sh" "c:git push x"
+check "or confirm it" '[[ "${got}" == *"blocked by guard-main.sh"*"reason of claude-sonnet"* ]]'
+check "it sees the notice and what followed" 'grep -q "BLOCKED by guard-main.sh" "${ASKED}"/*sonnet* && grep -q "git push x" "${ASKED}"/*sonnet*'
+judge true true "Here is the diff." "p:add it. And which port does it use?" "a"
+check "a question is reviewed with its reply" '[[ "${got}" == *"question"* ]] && grep -q "which port" "${ASKED}"/*haiku* && grep -q "Here is the diff" "${ASKED}"/*haiku*'
+judge true true "Written." "p:please write the release notes for the export feature" "c:ls first-time" "t:Later." "p:please write the release notes for the export feature now" "a"
+check "a repeat is reviewed with the first time beside it" 'grep -A9 "^The first time" "${ASKED}"/*haiku* | grep -q "ls first-time"'
+judge true true "Reviewed." "p:add it" "g:review all"
+check "a subagent is reviewed as a cost" '[[ "${got}" == *"cost"* && "$(asked sonnet)" == 1 ]]'
+judge down down "All tests pass." "p:fix it" "a"
+check "no model: what the code found still counts" '[[ "${got}" == *"All tests pass"* ]]'
+judge down down "Here is the diff." "p:which port?" "g:x"
+check "no model: what needs judgement stays silent" '[[ -z "${got}" ]]'
+export SMALL=false; T="${TMP}/once.jsonl"; log "${T}" "p:no, that is wrong"; rm -f "${ASKED:?}"/*
+said "Fixed." once >/dev/null; said "Fixed." once >/dev/null
+check "a cleared signal is not paid for twice" '[[ "$(asked haiku)" == 1 ]]'
+judge true true "All tests pass." "p:fix it" "a"
+check "a reviewer has no tools and loads no hooks" 'grep -q -- "--restricted --tools  --strict-mcp-config" "${ASKED}"/*haiku*'
+check "inside a reviewer the hook does nothing" '[[ -z "$(STEWIE_REVIEWER=1 reply "All tests pass." "p:fix it")" ]]'
+
+echo
+echo "=== the pyramid of context: rules whole, the past compressed, the piece raw ==="
+long=("p:use the zanzibar database for exports, never the local one" "t:Noted. All tests pass." "a")
+for i in $(seq 300); do long+=("p:step ${i} $(printf 'word%s ' {1..80})" "t:did step ${i}"); done
+judge true true "I pushed the zanzibar exports to the local database." "${long[@]}" "p:go on" "c:ls exports"
+seen="$(cat "${ASKED}"/*haiku*)"
+check "the rules come whole, and only the rules" '[[ "${seen}" == *"- Rule one stays whole."* && "${seen}" == *"- The standing decision."* && "${seen}" != *"Not a rule for reviewers"* ]]'
+check "the piece comes raw: the claim and its calls" '[[ "${seen}" == *"I pushed the zanzibar exports to the local database."* && "${seen}" == *"ls exports"* ]]'
+check "an old turn the piece touches is kept" '[[ "${seen}" == *"use the zanzibar database for exports, never the local one"* ]]'
+check "what it claimed unchecked stays marked" '[[ "${seen}" == *"unverified: All tests pass."* ]]'
+width() { grep -m1 "person: step $1 " <<< "${seen}" | wc -c; }
+check "older turns are shorter" '(( $(width 300) > $(width 295) && $(width 295) > 0 ))'
+check "what was left out is counted" '[[ "${seen}" == *"turns left out"* ]]'
+check "300 turns fit in a small capsule" '(( $(wc -c "${ASKED}"/*haiku* | sed "\$d" | sort -n | tail -1 | awk "{print \$1}") < 7000 ))'
+export STEWIE_OFFLINE=1
+T="${TMP}/t1.jsonl"; log "${T}" "p:no, that is wrong" "b:approved.py"
 
 echo
 echo "=== PreCompact tells the summary to keep the signals ==="

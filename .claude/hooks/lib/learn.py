@@ -22,6 +22,7 @@ def _load(name):
 memory = _load("memory")
 queue = _load("queue")
 claims = _load("claims")
+review = _load("review")
 
 BODY = re.compile(r"<message ([^>]*)>(.*?)</message>", re.S)
 BLOCK = re.compile(r"BLOCKED by ([\w.-]+)")
@@ -32,6 +33,8 @@ CORRECTION = re.compile(
     r"|wrong|not what i|i said|i told you|i asked|again|instead|you forgot|you missed|incorrect"
     r"|why did you|why didn'?t you|don'?t|stop doing|that'?s not)\b")
 WORD = re.compile(r"\w+")
+QUESTION = re.compile(r"¿|\w[)\"'»]*\?(?=\s|$)")
+SPENDS = ("Agent", "Task", "Workflow", "mcp__claude-code-remote__create_session")
 
 
 def fold(text):
@@ -76,52 +79,66 @@ def tool_uses(e):
             yield c.get("id"), c.get("name") or "?", c.get("input") or {}
 
 
+def turn_at(n, asked):
+    return {"line": n, "asked": asked, "calls": [], "arrived": False, "reply": "", "unverified": []}
+
+
+def spoken(e):
+    content = (e.get("message") or {}).get("content") if e.get("type") == "assistant" else None
+    return "\n".join(c.get("text") or "" for c in content if isinstance(c, dict) and c.get("type") == "text") \
+        if isinstance(content, list) else ""
+
+
+def outcome(name, tin, text, failed):
+    m = BLOCK.search(text) if failed and text.startswith("PreToolUse:") else None
+    return "blocked by " + m.group(1) if m else "failed " + memory.failure(name, tin, text) if failed else ""
+
+
 def scan(path):
-    people, failures, uses, turn = [], [], {}, {"calls": [], "arrived": False}
+    turns, uses = [turn_at(0, "")], {}
     try:
         for n, e in memory.transcript(path):
             if not isinstance(e, dict):
                 continue
             text = principal(e)
             if text is not None:
-                people.append((n, text))
-                turn = {"calls": [], "arrived": False}
+                turns.append(turn_at(n, text))
             elif arrived(e):
-                turn["arrived"] = True
+                turns[-1]["arrived"] = True
+            turns[-1]["reply"] = spoken(e).strip() or turns[-1]["reply"]
             for uid, name, tin in tool_uses(e):
                 uses[uid] = (name, tin)
             for uid, failed, text in tool_results(e):
-                if not failed:
-                    if uid in uses:
-                        turn["calls"].append(uses[uid])
-                    continue
-                m = BLOCK.search(text)
-                if m and text.startswith("PreToolUse:"):
-                    failures.append((n, "blocked by " + m.group(1)))
-                else:
-                    name, tin = uses.get(uid, ("?", {}))
-                    failures.append((n, "failed " + memory.failure(name, tin, text)))
+                name, tin = uses.get(uid, ("?", {}))
+                turns[-1]["calls"].append({"line": n, "name": name, "input": tin, "failed": failed,
+                                           "output": review.clip(text, review.OUTPUT), "what": outcome(name, tin, text, failed)})
     except (OSError, TypeError, ValueError):
         pass
-    return people, failures, turn
+    return turns
 
 
-def signals(people, failures, after):
-    out = []
-    for i, (n, text) in enumerate(people):
-        if n <= after:
-            continue
-        if CORRECTION.search(fold(text)):
-            out.append("the person's message at line %d reads as a correction" % n)
-        now = words_of(text)
-        if len(now) >= 6 and any(len(now & words_of(t)) / len(now | words_of(t)) >= 0.6 for _, t in people[:i]):
-            out.append("the person's message at line %d repeats an earlier request" % n)
-    counts = {}
-    for n, what in failures:
-        if n > after:
-            counts[what] = counts.get(what, 0) + 1
-    out += ["%s (%d time%s)" % (what, k, "" if k == 1 else "s") for what, k in sorted(counts.items(), key=lambda kv: -kv[1])]
+def signals(turns, after):
+    out, counts = [], {}
+    for i, t in enumerate(turns):
+        if t["line"] > after:
+            if CORRECTION.search(fold(t["asked"])):
+                out.append(("correction", i, None, "the person's message at line %d reads as a correction" % t["line"]))
+            now = words_of(t["asked"])
+            before = ((o, words_of(o["asked"])) for o in turns[1:i]) if len(now) >= 6 else ()
+            first = next((o for o, w in before if len(now & w) / len(now | w) >= 0.6), None)
+            if first:
+                out.append(("repeat", i, first, "the person's message at line %d repeats an earlier request" % t["line"]))
+        for c in t["calls"]:
+            if c["what"] and c["line"] > after:
+                counts.setdefault(c["what"], []).append((i, c))
+    for what, hits in sorted(counts.items(), key=lambda kv: -len(kv[1])):
+        out.append(("block" if what.startswith("blocked") else "failure", *hits[0],
+                    "%s (%d time%s)" % (what, len(hits), "" if len(hits) == 1 else "s")))
     return out
+
+
+def notes(path, after):
+    return [note for _, _, _, note in signals(scan(path), after)]
 
 
 def state_path(session):
@@ -164,10 +181,10 @@ def home(root):
     return "the place where this chat keeps its memory, one lesson per file"
 
 
-def unbacked(text, people, turn):
+def unbacked(turn):
     if turn["arrived"]:
         return []
-    return claims.unbacked(text, people[-1][1] if people else "", turn["calls"])
+    return claims.unbacked(turn["reply"], turn["asked"], [(c["name"], c["input"], c["output"]) for c in turn["calls"] if not c["failed"]])
 
 
 def size(path):
@@ -177,17 +194,46 @@ def size(path):
         return 0
 
 
-def loose_claims(path, text, people, turn):
-    found, seen = unbacked(text, people, turn), size(path)
+def settled(path, reply):
+    turns, seen = scan(path), size(path)
+    turns[-1]["reply"] = reply
     for _ in range(4):
-        if not found:
+        if not unbacked(turns[-1]):
             break
         time.sleep(0.15)
         if size(path) != seen:
-            seen = size(path)
-            people, _, turn = scan(path)
-            found = unbacked(text, people, turn)
-    return found
+            turns, seen = scan(path), size(path)
+            turns[-1]["reply"] = reply
+    return turns
+
+
+def exchange(turn, calls):
+    return "The person's message:\n%s\n\nThe agent's calls:\n%s\n\nThe agent's reply:\n%s" % (
+        turn["asked"], review.calls_text(calls), turn["reply"])
+
+
+def candidates(turns, after):
+    here, now = len(turns) - 1, turns[-1]
+    out = [("claim", here, "The claim: %s\n\n%s" % (c, exchange(now, now["calls"])),
+            "your claim '%s', which no tool call since the person's message backs" % c[:120]) for c in unbacked(now)[:2]]
+    for kind, i, at, note in signals(turns, after):
+        t = turns[i]
+        if kind == "repeat":
+            piece = "The first time.\n%s\n\nNow.\n%s" % (exchange(at, at["calls"][-3:]), exchange(t, t["calls"][-3:]))
+        elif at:
+            piece = "The calls start with the refused or failed one.\n" + exchange(t, t["calls"][t["calls"].index(at):])
+        else:
+            piece = "What the agent had said:\n%s\n\n%s" % (turns[i - 1]["reply"], exchange(t, t["calls"][-3:]))
+        out.append((kind, i, piece, note))
+    if now["line"] > after and QUESTION.search(claims.FENCED.sub("", now["asked"])):
+        out.append(("question", here, exchange(now, now["calls"][-3:]), "a question of the person left unanswered"))
+    spent = [c for c in now["calls"] if c["name"] in SPENDS and c["line"] > after]
+    if spent:
+        out.append(("cost", here, exchange(now, spent), "a cost spent without asking"))
+    if out and review.ready():
+        for t in turns[1:-1]:
+            t["unverified"] = unbacked(t)
+    return [dict(kind=k, history=turns[1:i], piece=p, note=n) for k, i, p, n in out]
 
 
 def on_stop(data, root):
@@ -197,29 +243,30 @@ def on_stop(data, root):
     if not path or not session:
         return 0
     after = reviewed(session)
-    people, failures, turn = scan(path)
-    loose = []
-    if last_line(path) > after:
-        loose = loose_claims(path, str(data.get("last_assistant_message") or ""), people, turn)[:2]
-    found = ["your claim '%s', which no tool call since the person's message backs" % c[:120] for c in loose]
-    found += signals(people, failures, after)
-    if not found:
+    if last_line(path) <= after:
+        return 0
+    items = candidates(settled(path, str(data.get("last_assistant_message") or "")), after)
+    if not items:
         return 0
     mark(session, last_line(path))
+    found = review.review(items, root, state_path(session).parent)
+    if not found:
+        return 0
     check = ("For each claim: check it now with a tool, or tell the person that it is unverified, and correct it if it was "
-             "wrong. " if loose else "")
-    reason = ("Stewie learning check: this turn holds %s. %sBefore you end the turn, look also for what leaves no signal: a "
-              "block routed around, a cost spent without asking, a question left unanswered, a term left unexplained; put "
-              "right what you find. Then decide whether it teaches a lesson that memory and the rules do not hold yet: the "
-              "cause, not the symptom. If yes, write it as %s, and say so in one line. If nothing needed fixing or "
-              "learning, end the turn and say nothing about this check." % ("; ".join(found[:6])[:800], check, home(root)))
+             "wrong. " if any(f.startswith("your claim") for f in found) else "")
+    unseen = ("" if review.ready() else "Look also for what leaves no signal: a block routed around, a cost spent without "
+              "asking, a question left unanswered. ")
+    reason = ("Stewie learning check: this turn holds %s. Before you end the turn, put right what is wrong. %s%sThen decide "
+              "whether it teaches a lesson that memory and the rules do not hold yet: the cause, not the symptom. If yes, "
+              "write it as %s, and say so in one line. If nothing needed fixing or learning, end the turn and say nothing "
+              "about this check." % ("; ".join(found[:6])[:1600], check, unseen, home(root)))
     print(json.dumps({"decision": "block", "reason": reason}))
     return 0
 
 
 def on_precompact(data, root):
     path, session = str(data.get("transcript_path") or ""), str(data.get("session_id") or "")
-    found = signals(*scan(path)[:2], 0) if path else []
+    found = notes(path, 0) if path else []
     lines = ["Stewie learning: keep in the summary, briefly, each correction or repeated request from the person, "
              "each blocked call with the rule that blocked it, each error that happened more than once, and each "
              "lesson or memory file this chat wrote, by path. A claim no tool checked stays marked unverified."]
@@ -234,7 +281,7 @@ def on_session_end(data, root):
     folder = root / ".agent" / "memory" / "open"
     if not path or not session or not folder.is_dir() or folder.is_symlink():
         return 0
-    found = signals(*scan(path)[:2], reviewed(session))
+    found = notes(path, reviewed(session))
     if not found:
         return 0
     tag = hashlib.sha256(session.encode()).hexdigest()[:8]
@@ -257,6 +304,8 @@ EVENTS = {"Stop": on_stop, "PreCompact": on_precompact, "SessionEnd": on_session
 
 
 def main():
+    if os.environ.get("STEWIE_REVIEWER"):
+        return 0
     try:
         data = json.loads(sys.stdin.read() or "{}")
         if not isinstance(data, dict) or data.get("hook_event_name") not in EVENTS:

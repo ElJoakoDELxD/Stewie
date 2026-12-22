@@ -32,7 +32,7 @@ HEDGE = re.compile(
     r"\b(?:unverified|untested|unchecked|probably|likely|assum\w+|expect\w*|believe|i think|according to|says?|said|reports?"
     r"|reported|earlier|previous(?:ly)?|before|(?:not|never|\w+n't|without) (?:yet |been |able to )*(?:verif|check|test|r[ua]n|confirm)\w*"
     r"|sin (?:verificar|comprobar|probar|correr)|según|probablemente|supongo|asumo|creo|espero|parece|dice|dijo|antes|anterior"
-    r"|(?:no|nunca) (?:lo |la |los |las |se |he |pude |está |están )*(?:verific|verifiq|comprob|revis|prob|corr|ejecut)\w*)\b")
+    r"|(?:no|nunca) (?:lo |la |los |las |se |he |pude |está |están )*(?:verific|verifiq|comprob|revis|prob|corr|ejecut|sub|pushe|fusion|despleg|public|commit)\w*)\b")
 CONDITION = re.compile(r"\b(?:if|when|whenever|once|until|unless|whether|only|every time|si|cuando|una vez|hasta|salvo|solo|sólo|cada vez)\b")
 MODAL = re.compile(r"\b(?:should|would|could|might|must|may|will|can|cannot|never|need|needs|let|make (?:sure|the|these|all|it|them)|watch|ensure|to be"
                    r"|debe|deben|debería|deberían|puede|pueden|podría|podrían|va a|van a|voy a|nunca|para que)\b")
@@ -51,7 +51,10 @@ LOCAL = frozenset(("ls cd echo printf mkdir cp mv rm chmod touch find wc sed awk
 RUNNER = re.compile(r"(?:python[\d.]*|node|ruby|perl|bash|sh|zsh|env|time|timeout|xargs|sudo|nohup|curl|wget)")
 RUNS = re.compile(r"test|spec|bench|lint|check|build|make|compile|suite|verify|validate|run|ruff|mypy|\bci\b|api\.github", re.I)
 RESULT = re.compile(r"log|result|report|output|junit|\bci\b", re.I)
+COMMIT = re.compile(r"\bgit (?:-\S+ \S+ )*commit\b[^;&|\n]*")
 GIT_STATE = re.compile(r"\b(?:push|fetch|pull|ls-remote|status|log|merge|commit|tag|branch|rev-parse|rev-list|show-ref|remote)\b")
+FAILS = re.compile(r"\b[1-9]\d* (?:failed|failures?|errors?|failing)\b", re.I)
+PUSH = re.compile(r"\bpush|\bsub[ií]|\bmerge|\bfusion|\bpublish|\bpubli[cq]|\bdeploy|\bdespl[ie]", re.I)
 READS = ("Read", "Grep", "Glob")
 INERT = ("Edit", "Write", "MultiEdit", "NotebookEdit", "ToolSearch", "Skill", "TodoWrite", "TaskCreate", "TaskUpdate",
          "TaskList", "AskUserQuestion", "EnterPlanMode", "ExitPlanMode", "MarkChapter", "SendUserFile")
@@ -98,13 +101,14 @@ def ran(kind, command):
     return False
 
 
-def backs(kind, name, tin):
-    if name in INERT:
+def backs(kind, shown, name, tin, output):
+    if name in INERT or (kind == "checks" and FAILS.search(output)):
         return False
     if kind == "done":
         return True
     if name == "Bash":
-        return ran(kind, str(tin.get("command") or ""))
+        command = str(tin.get("command") or "")
+        return ran(kind, COMMIT.sub(" ", command) if kind == "remote" and PUSH.search(shown) else command)
     if name in READS:
         return kind == "checks" and bool(RESULT.search(str(tin.get("file_path") or tin.get("path") or "")))
     return True
@@ -114,6 +118,6 @@ def unbacked(text, asked, calls):
     known = {kind for kind, _ in claims(asked)}
     out = []
     for kind, shown in claims(text):
-        if kind not in known and not any(backs(kind, name, tin) for name, tin in calls):
+        if kind not in known and not any(backs(kind, shown, *call) for call in calls):
             out.append(shown)
     return out
