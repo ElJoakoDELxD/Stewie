@@ -73,7 +73,7 @@ check "a remote flag alone is not a cloud"                '[[ "$(iso CLAUDE_CODE
 printf '{"env":{"CLAUDE_CODE_REMOTE":"true"}}' > "${P}/.claude/settings.json"
 check "a cloud the settings claim is not a cloud"         '[[ "$(iso ${cloud})" == "SessionStart Stewie isolation: this machine, with no sandbox." ]]'
 rm "${P}/.claude/settings.json"
-printf '{"sandbox":{"enabled":true}}' > "${H}/.claude/settings.json"
+printf '{"sandbox":{"enabled":true,"filesystem":{"denyWrite":["%s/.git"]}}}' "${P}" > "${H}/.claude/settings.json"
 check "a sandbox that may fall back is no sandbox"        '[[ "$(iso)" == "SessionStart Stewie isolation: this machine, with no sandbox." ]]'
 printf '{"sandbox":{"enabled":true,"failIfUnavailable":true,"excludedCommands":["git *"]}}' > "${H}/.claude/settings.json"
 check "a sandbox that can write .git is no sandbox"       '[[ "$(iso)" == "SessionStart Stewie isolation: this machine, with no sandbox." ]]'

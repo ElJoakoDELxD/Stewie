@@ -56,17 +56,21 @@ check "and it says to run it again alone, in its own call" 'grep -q "Run it agai
 check "a declaration with another argument is refused, the same way" '! locked "${TMP}/p" env STEWIE_CHAT=chat-c "${bin}/header" --declare agent=scout x 2>"${TMP}/err10" && grep -q "again alone, in its own call" "${TMP}/err10"'
 pending "header --declare agent=scout"
 check "a declaration alone in the running call is accepted" 'locked "${TMP}/p" env STEWIE_TRANSCRIPT="${TMP}/pending.jsonl" STEWIE_CHAT=chat-c "${bin}/header" --declare agent=scout >/dev/null 2>&1 && rm .agent/chats/chat-c.md'
-mv "${TMP}/p/.claude/hooks" "${TMP}/hooks.real"; mkdir -p "${TMP}/ro/.claude/hooks" "${TMP}/ro/.git/hooks"; ln -s "${TMP}/ro/.claude/hooks" "${TMP}/p/.claude/hooks"
-check "a hooks folder linked to a read-only one is not the sandbox" '! locked "${TMP}/ro" "${bin}/header" --declare agent=scout 2>/dev/null'
+sealed() {
+  local dirs=() binds=() d rc
+  while [[ "$1" != -- ]]; do dirs+=("$1"); binds+=(--ro-bind "$1" "$1"); shift; done; shift
+  if [[ $(id -u) -ne 0 ]]; then chmod a-w "${dirs[@]}"; "$@"; rc=$?; chmod u+w "${dirs[@]}"; return "${rc}"; fi
+  "$(command -v bwrap || printf '%s' "${STEWIE}/memory/_example/tools/sandbox/linux-x86_64/bwrap")" --dev-bind / / "${binds[@]}" "$@"
+}
+mv "${TMP}/p/.claude/hooks" "${TMP}/hooks.real"; mkdir -p "${TMP}/ro/.claude/hooks"; ln -s "${TMP}/ro/.claude/hooks" "${TMP}/p/.claude/hooks"
+check "a hooks folder linked to a read-only one is not the sandbox" '! sealed "${TMP}/ro/.claude/hooks" "${TMP}/p/.git/hooks" -- "${bin}/header" --declare agent=scout 2>/dev/null'
 rm "${TMP}/p/.claude/hooks"; mv "${TMP}/hooks.real" "${TMP}/p/.claude/hooks"
+mv "${TMP}/p/.git/hooks" "${TMP}/git-hooks.real"; mkdir -p "${TMP}/ro/git-hooks"; ln -s "${TMP}/ro/git-hooks" "${TMP}/p/.git/hooks"
+check "a .git/hooks linked to a read-only folder is not the sandbox" '! sealed "${TMP}/p/.claude/hooks" "${TMP}/ro/git-hooks" -- "${bin}/header" --declare agent=scout 2>/dev/null'
+rm "${TMP}/p/.git/hooks"; mv "${TMP}/git-hooks.real" "${TMP}/p/.git/hooks"
 h="$(echo "t" | locked "${TMP}/p" "${bin}/header" 2>/dev/null)"
 check "with the hooks read-only, the header says so" '[[ "${h}" == *" · sandbox on · "* ]]'
-half() {
-  local repo="$1" rc; shift
-  if [[ $(id -u) -ne 0 ]]; then chmod a-w "${repo}/.claude/hooks"; "$@"; rc=$?; chmod u+w "${repo}/.claude/hooks"; return "${rc}"; fi
-  "$(command -v bwrap || printf '%s' "${STEWIE}/memory/_example/tools/sandbox/linux-x86_64/bwrap")" --dev-bind / / --ro-bind "${repo}/.claude/hooks" "${repo}/.claude/hooks" "$@"
-}
-h="$(echo "t" | half "${TMP}/p" "${bin}/header" 2>/dev/null)"
+h="$(echo "t" | sealed "${TMP}/p/.claude/hooks" -- "${bin}/header" 2>/dev/null)"
 check "a writable .git/hooks is not the sandbox, whatever .claude/hooks is" '[[ "${h}" == *" · sandbox off · "* ]]'
 d="$(locked "${TMP}/p" "${bin}/header" --declare agent=scout 2>&1)"; result "${d}" >> "${tr}"
 check "a declaration prints its record" '[[ "${d}" == "${MARK} agent=scout chat=chat-a" ]]'

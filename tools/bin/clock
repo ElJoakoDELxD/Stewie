@@ -84,11 +84,11 @@ stamp="$(printf '%s' "${reading#*|}" | sed -E 's/([+-][0-9]{2})([0-9]{2})$/\1:\2
 if [[ -z "${ref}" ]]; then
   echo "clock: reference unreachable; the reading was not cross-checked." >&2
 elif (( epoch - ref > threshold || ref - epoch > threshold )); then
-  echo "DESFASE: the clock reads $(( epoch - ref ))s away from the reference. Ask the person whether the time is right before fixing anything." >&2
+  echo "DESFASE: the clock reads $(( epoch - ref ))s away from the reference. Tell the person in one sentence; never correct the time yourself." >&2
 fi
 if [[ -n "${TS_CTX_DATE:-}" ]]; then
   own="$(TZ="${zone}" date -d "@${epoch}" +%Y-%m-%d 2>/dev/null || true)"
-  [[ -n "${own}" && "${own}" != "${TS_CTX_DATE}" ]] && echo "DESFASE: the context date is ${TS_CTX_DATE} and the clock's is ${own}. Ask the person before fixing anything." >&2
+  [[ -n "${own}" && "${own}" != "${TS_CTX_DATE}" ]] && echo "DESFASE: the context date is ${TS_CTX_DATE} and the clock's is ${own}. Tell the person in one sentence; never correct the time yourself." >&2
 fi
 
 printf '%s\n' "${stamp}"
