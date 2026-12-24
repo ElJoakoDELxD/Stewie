@@ -15,7 +15,7 @@ precompact	hooks	When a PreCompact hook exits 0 and doesn't block, Claude Code u
 session-end	hooks	SessionEnd hooks have a default timeout of 1.5 seconds.	learn.sh on SessionEnd
 remote	env-vars	| `CLAUDE_CODE_REMOTE` | Set automatically to `true` when Claude Code is running as a [cloud session]	isolation.sh
 sandbox-strict	sandbox-setup	To make Claude Code refuse to start in that case, set [`sandbox.failIfUnavailable`]	isolation.sh, attach
-no-retry	settings-reference	`false`: Claude Code ignores that parameter, so while the sandbox is running, commands Claude runs are sandboxed	isolation.sh
+no-retry	settings-reference	`false`: Claude Code ignores the `dangerouslyDisableSandbox` parameter when the value in effect comes from user settings	isolation.sh
 git-data	sandbox-reference	A sandboxed command can write to parts of your repository's `.git` folder.	isolation.sh counts the sandbox only when denyWrite covers the git folder
 deny-write	settings-reference	Block sandboxed commands from writing to specific paths, including paths inside a directory that is otherwise writable.	isolation.sh
 git-hooks	sandbox-reference	Such files include `.claude` settings files, `.mcp.json`, `.git/hooks`	attach and header (stewie_sandboxed)
