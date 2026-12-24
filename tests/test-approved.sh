@@ -462,6 +462,8 @@ for report in sys.argv[2:]:
     print(json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "h", "name": sys.argv[1], "input": {"message": report.replace("\\n", "\n")}}]}}))' "$@"
 }
 asks() { rev 28 malicious-code-review "$(sha 28)" "$(note "$1")"; line human "${APP}"; }
+meta() { printf '{"agentType":"%s","description":"x","toolUseId":"%s"}' "$2" "$3" > "${SUB}/agent-$1.meta.json"; }
+meta aaaaaaa1 malicious-code-review toolu_28; meta bbbbbbb2 malicious-code-review toolu_28; meta ccccccc3 malicious-code-review toolu_28b
 asks aaaaaaa1 > "${T}"
 hand SubagentHandback "No finding.\nCLEAN" > "${SUB}/agent-aaaaaaa1.jsonl"
 want PASS  "gh pr merge 28"
@@ -493,6 +495,14 @@ asks "../subagents/agent-bbbbbbb2" > "${T}"
 want BLOCK "gh pr merge 28"
 asks bbbbbbb2 > "${T}"
 want PASS  "gh pr merge 28"
+meta bbbbbbb2 general-purpose toolu_28
+want BLOCK "gh pr merge 28"
+meta bbbbbbb2 malicious-code-review toolu_29
+want BLOCK "gh pr merge 28"
+echo '["malicious-code-review"]' > "${SUB}/agent-bbbbbbb2.meta.json"
+want BLOCK "gh pr merge 28"
+rm "${SUB}/agent-bbbbbbb2.meta.json"
+want BLOCK "gh pr merge 28"
 : > "${T}"
 echo "--- the pull request must be in this clone's repository"
 fresh

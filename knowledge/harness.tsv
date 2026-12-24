@@ -26,6 +26,7 @@ git-hooks	sandbox-reference	Such files include `.claude` settings files, `.mcp.j
 no-invoke	skills	Stop Claude from invoking a command on its own	/principal-approves
 hand-back	hooks	The report is that call's `message` input	approved.py reads the verdict of a review handed back as a message
 agent-record	sub-agents	Each transcript is stored as `agent-{agentId}.jsonl`.	approved.py finds the reviewer's own record
+agent-card	-	undocumented	approved.py: agent-<id>.meta.json holds agentType and toolUseId
 hand-back-note	-	undocumented	approved.py takes the reviewer's id from the note that replaces its report
 record-format	-	undocumented	approved.py and the gatekeeper read "origin":{"kind":"human"} lines of the transcript
 environment-type	-	undocumented	isolation.sh reads CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE

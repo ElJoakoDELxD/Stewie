@@ -631,10 +631,14 @@ def last_word(text):
     return lines[-1] if lines else ""
 
 
-def handed_back(path, agent):
-    words = []
+def handed_back(path, agent, call):
+    words, record = [], os.path.join(os.path.splitext(path)[0], "subagents", "agent-" + agent)
     try:
-        with open(os.path.join(os.path.splitext(path)[0], "subagents", "agent-%s.jsonl" % agent), "rb") as f:
+        with open(record + ".meta.json", "rb") as f:
+            owner = json.load(f)
+        if owner.get("agentType") != REVIEWER or owner.get("toolUseId") != call:
+            return "SUSPICIOUS"
+        with open(record + ".jsonl", "rb") as f:
             for raw in f:
                 if b"SubagentHandback" not in raw:
                     continue
@@ -679,7 +683,7 @@ def reviewed(path, sha):
                     if isinstance(b, dict) and b.get("type") == "tool_result" and b.get("tool_use_id") in ids:
                         text = text_of(b.get("content"))
                         note = HANDBACK.match(text)
-                        verdicts.append(handed_back(path, note.group(1)) if note else last_word(text))
+                        verdicts.append(handed_back(path, note.group(1), b.get("tool_use_id")) if note else last_word(text))
     except OSError:
         return False
     return "CLEAN" in verdicts and not {"MISMATCH", "SUSPICIOUS", "MALICIOUS"} & set(verdicts)
