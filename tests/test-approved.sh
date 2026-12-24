@@ -495,6 +495,7 @@ asks "../subagents/agent-bbbbbbb2" > "${T}"
 want BLOCK "gh pr merge 28"
 asks bbbbbbb2 > "${T}"
 want PASS  "gh pr merge 28"
+asks bbbbbbb2 > "${T}"
 meta bbbbbbb2 general-purpose toolu_28
 want BLOCK "gh pr merge 28"
 meta bbbbbbb2 malicious-code-review toolu_29
@@ -503,6 +504,8 @@ echo '["malicious-code-review"]' > "${SUB}/agent-bbbbbbb2.meta.json"
 want BLOCK "gh pr merge 28"
 rm "${SUB}/agent-bbbbbbb2.meta.json"
 want BLOCK "gh pr merge 28"
+meta bbbbbbb2 malicious-code-review toolu_28
+want PASS  "gh pr merge 28"
 : > "${T}"
 echo "--- the pull request must be in this clone's repository"
 fresh
