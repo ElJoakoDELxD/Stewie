@@ -14,10 +14,14 @@ stop-block	hooks	| `decision` | `"block"` prevents Claude from stopping. Omit to
 precompact	hooks	When a PreCompact hook exits 0 and doesn't block, Claude Code uses its stdout as instructions for the compaction summary.	learn.sh on PreCompact
 session-end	hooks	SessionEnd hooks have a default timeout of 1.5 seconds.	learn.sh on SessionEnd
 remote	env-vars	| `CLAUDE_CODE_REMOTE` | Set automatically to `true` when Claude Code is running as a [cloud session]	isolation.sh
-sandbox-strict	sandboxing	To make Claude Code exit at startup instead, set [`sandbox.failIfUnavailable`]	isolation.sh, attach
-no-retry	sandboxing	With the retry disabled, Claude Code ignores the `dangerouslyDisableSandbox` parameter.	isolation.sh
+sandbox-strict	sandbox-setup	To make Claude Code refuse to start in that case, set [`sandbox.failIfUnavailable`]	isolation.sh, attach
+no-retry	settings-reference	`false`: Claude Code ignores that parameter, so while the sandbox is running, commands Claude runs are sandboxed	isolation.sh
+git-data	sandbox-reference	A sandboxed command can write to parts of your repository's `.git` folder.	isolation.sh counts the sandbox only when denyWrite covers the git folder
+deny-write	settings-reference	Block sandboxed commands from writing to specific paths, including paths inside a directory that is otherwise writable.	isolation.sh
+git-hooks	sandbox-reference	Such files include `.claude` settings files, `.mcp.json`, `.git/hooks`	attach and header (stewie_sandboxed)
 no-invoke	skills	Stop Claude from invoking a command on its own	/principal-approves
 record-format	-	undocumented	approved.py and the gatekeeper read "origin":{"kind":"human"} lines of the transcript
 environment-type	-	undocumented	isolation.sh reads CLAUDE_CODE_REMOTE_ENVIRONMENT_TYPE
+hooks-dir	-	undocumented	attach and header read a read-only .claude/hooks as the guards being out of the sandbox's reach
 agent-failure	-	undocumented	whether a failed or timed-out agent hook blocks; onFailure is not offered for agent hooks
 subagent-id	hooks	When a subagent calls a tool, tool events such as `PreToolUse` and `PostToolUse` fire the same configured hooks as in the main conversation, and the input carries the `agent_id` and `agent_type`	approved.py (a subagent never spends an approval)

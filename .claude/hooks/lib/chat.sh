@@ -29,7 +29,8 @@ stewie_attached() {
 }
 
 stewie_sandboxed() {
-  [[ ! -L "$1/.claude" && ! -L "$1/.claude/hooks" && -d "$1/.claude/hooks" && ! -w "$1/.claude/hooks" ]]
+  [[ ! -L "$1/.claude" && ! -L "$1/.claude/hooks" && -d "$1/.claude/hooks" && ! -w "$1/.claude/hooks" \
+    && -d "$1/.git" && ! -L "$1/.git" && ! -L "$1/.git/hooks" && -d "$1/.git/hooks" && ! -w "$1/.git/hooks" ]]
 }
 
 stewie_agent_file() {
