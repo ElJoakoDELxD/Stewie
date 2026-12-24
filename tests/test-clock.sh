@@ -72,6 +72,8 @@ h="$(echo "t" | locked "${TMP}/p" "${bin}/header" 2>/dev/null)"
 check "with the hooks read-only, the header says so" '[[ "${h}" == *" · sandbox on · "* ]]'
 h="$(echo "t" | sealed "${TMP}/p/.claude/hooks" -- "${bin}/header" 2>/dev/null)"
 check "a writable .git/hooks is not the sandbox, whatever .claude/hooks is" '[[ "${h}" == *" · sandbox off · "* ]]'
+h="$(echo "t" | sealed "${TMP}/p/.git/hooks" -- "${bin}/header" 2>/dev/null)"
+check "a writable .claude/hooks is not the sandbox, whatever .git/hooks is" '[[ "${h}" == *" · sandbox off · "* ]]'
 d="$(locked "${TMP}/p" "${bin}/header" --declare agent=scout 2>&1)"; result "${d}" >> "${tr}"
 check "a declaration prints its record" '[[ "${d}" == "${MARK} agent=scout chat=chat-a" ]]'
 check "and starts this chat's own file" '[[ -f .agent/chats/chat-a.md ]]'
