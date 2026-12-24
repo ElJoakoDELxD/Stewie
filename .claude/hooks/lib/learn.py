@@ -209,12 +209,12 @@ def settled(path, reply):
 
 def exchange(turn, calls):
     return "The person's message:\n%s\n\nThe agent's calls:\n%s\n\nThe agent's reply:\n%s" % (
-        turn["asked"], review.calls_text(calls), turn["reply"])
+        review.clip(turn["asked"], review.SAID), review.calls_text(calls), review.clip(turn["reply"], review.SAID))
 
 
 def candidates(turns, after):
     here, now = len(turns) - 1, turns[-1]
-    out = [("claim", here, "The claim: %s\n\n%s" % (c, exchange(now, now["calls"])),
+    out = [("claim", here, "The claim: %s\n\n%s" % (review.clip(c, 600), exchange(now, now["calls"])),
             "your claim '%s', which no tool call since the person's message backs" % c[:120]) for c in unbacked(now)[:2]]
     for kind, i, at, note in signals(turns, after):
         t = turns[i]
@@ -223,7 +223,7 @@ def candidates(turns, after):
         elif at:
             piece = "The calls start with the refused or failed one.\n" + exchange(t, t["calls"][t["calls"].index(at):])
         else:
-            piece = "What the agent had said:\n%s\n\n%s" % (turns[i - 1]["reply"], exchange(t, t["calls"][-3:]))
+            piece = "What the agent had said:\n%s\n\n%s" % (review.clip(turns[i - 1]["reply"], review.SAID), exchange(t, t["calls"][-3:]))
         out.append((kind, i, piece, note))
     if now["line"] > after and QUESTION.search(claims.FENCED.sub("", now["asked"])):
         out.append(("question", here, exchange(now, now["calls"][-3:]), "a question of the person left unanswered"))

@@ -13,7 +13,7 @@ hooks-off	hooks	setting can't disable managed hooks from outside managed setting
 stop-block	hooks	| `decision` | `"block"` prevents Claude from stopping. Omit to allow Claude to stop |	learn.sh on Stop
 last-message	hooks	The `last_assistant_message` field contains the text content of Claude's final response, so hooks can access it without parsing the transcript file.	learn.sh on Stop
 reviewer-isolated	cli-reference	Hooks, plugins, and MCP servers you pass with flags can still run commands.	the reviewers of learn.sh: --restricted, and no such flag passed
-reviewer-tools	cli-reference	Use `""` to disable all	the reviewers of learn.sh have no tools
+reviewer-tools	cli-reference	`"*"` removes every tool	the reviewers of learn.sh have no tools, MCP ones included
 reviewer-cache	env-vars	| `DISABLE_PROMPT_CACHING` | Set to `1` to disable	the reviewers of learn.sh: a prompt sent once pays no cache write
 precompact	hooks	When a PreCompact hook exits 0 and doesn't block, Claude Code uses its stdout as instructions for the compaction summary.	learn.sh on PreCompact
 session-end	hooks	SessionEnd hooks have a default timeout of 1.5 seconds.	learn.sh on SessionEnd

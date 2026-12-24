@@ -152,9 +152,9 @@ printf "%s\n" "#!/usr/bin/env bash" > "${TMP}/bin/claude"
 cat >> "${TMP}/bin/claude" <<'SH'
 [[ "${SMALL}" == "down" ]] && exit 1
 model=""; args="$*"
-while (( $# )); do [[ "$1" == "--model" ]] && model="$2"; [[ "$1" == "--system-prompt" ]] && system="$2"; shift; done
+while (( $# )); do [[ "$1" == "--model" ]] && model="$2"; [[ "$1" == "--system-prompt-file" ]] && system="$(cat "$2")"; shift; done
 f="$(mktemp "${ASKED}/${model}.XXXXXX")"
-{ printf 'ARGS %s\n' "${args%%--system-prompt*}"; printf '%s\n' "${system}"; cat; } > "${f}"
+{ printf 'ARGS %s\nENV %s\n' "${args}" "${CLAUDE_CODE_DISABLE_ARTIFACT} ${CLAUDE_CODE_DISABLE_CLAUDE_MDS} ${PWD}"; printf '%s\n' "${system}"; cat; } > "${f}"
 [[ "${model}" == *haiku* ]] && v="${SMALL}" || v="${LARGE}"
 printf '{"is_error":false,"result":"{\\"why\\": \\"reason of %s\\", \\"real\\": %s}","total_cost_usd":0.001,"usage":{"output_tokens":9}}' "${model}" "${v}"
 SH
@@ -168,11 +168,12 @@ check "a clean turn asks no model" '[[ -z "${got}" && "$(asked claude)" == 0 ]]'
 judge false true "All tests pass." "p:fix it" "a"
 check "a false alarm ends at the small model, in silence" '[[ -z "${got}" && "$(asked haiku)" == 1 && "$(asked sonnet)" == 0 ]]'
 judge true false "All tests pass." "p:fix it" "a"
-check "a claim the small model confirms needs no large one" '[[ "${got}" == *"All tests pass"*"reason of claude-haiku"* && "$(asked sonnet)" == 0 ]]'
+check "a claim the small model confirms needs no large one" '[[ "${got}" == *"All tests pass"* && "${got}" != *"reason of"* && "$(asked sonnet)" == 0 ]]'
 judge true false "Done another way." "p:push" "b:guard-main.sh" "c:git push x"
 check "a block goes up, and the large model can clear it" '[[ -z "${got}" && "$(asked haiku)" == 1 && "$(asked sonnet)" == 1 ]]'
 judge true true "Done another way." "p:push" "b:guard-main.sh" "c:git push x"
-check "or confirm it" '[[ "${got}" == *"blocked by guard-main.sh"*"reason of claude-sonnet"* ]]'
+check "or confirm it" '[[ "${got}" == *"blocked by guard-main.sh"* && "${got}" != *"reason of"* ]]'
+check "no model's own words reach the next model" '! grep -q "reason of" "${ASKED}"/*'
 check "it sees the notice and what followed" 'grep -q "BLOCKED by guard-main.sh" "${ASKED}"/*sonnet* && grep -q "git push x" "${ASKED}"/*sonnet*'
 judge true true "Here is the diff." "p:add it. And which port does it use?" "a"
 check "a question is reviewed with its reply" '[[ "${got}" == *"question"* ]] && grep -q "which port" "${ASKED}"/*haiku* && grep -q "Here is the diff" "${ASKED}"/*haiku*'
@@ -188,7 +189,8 @@ export SMALL=false; T="${TMP}/once.jsonl"; log "${T}" "p:no, that is wrong"; rm 
 said "Fixed." once >/dev/null; said "Fixed." once >/dev/null
 check "a cleared signal is not paid for twice" '[[ "$(asked haiku)" == 1 ]]'
 judge true true "All tests pass." "p:fix it" "a"
-check "a reviewer has no tools and loads no hooks" 'grep -q -- "--restricted --tools  --strict-mcp-config" "${ASKED}"/*haiku*'
+check "a reviewer has no tools and loads no hooks" 'grep -q -- "--restricted --tools  --disallowedTools \* --strict-mcp-config" "${ASKED}"/*haiku* && grep -q "^ENV 1 1 .*/stewie-learn-" "${ASKED}"/*haiku*'
+check "the rules stay out of its arguments, and no copy of them is left" '! grep -q "^ARGS.*Rule one" "${ASKED}"/*haiku* && [[ -z "$(find "${TMPDIR:-/tmp}/stewie-learn-$(id -u)" -name "rules-*")" ]]'
 check "inside a reviewer the hook does nothing" '[[ -z "$(STEWIE_REVIEWER=1 reply "All tests pass." "p:fix it")" ]]'
 
 echo
@@ -205,6 +207,8 @@ width() { grep -m1 "person: step $1 " <<< "${seen}" | wc -c; }
 check "older turns are shorter" '(( $(width 300) > $(width 295) && $(width 295) > 0 ))'
 check "what was left out is counted" '[[ "${seen}" == *"turns left out"* ]]'
 check "300 turns fit in a small capsule" '(( $(wc -c "${ASKED}"/*haiku* | sed "\$d" | sort -n | tail -1 | awk "{print \$1}") < 7000 ))'
+judge true true "All tests pass. $(printf 'reply%s ' {1..3000})" "p:fix it $(printf 'ask%s ' {1..3000})" "a"
+check "a long message and a long reply are clipped" '[[ -n "${got}" ]] && (( $(cat "${ASKED}"/*haiku* | wc -c) < 20000 ))'
 export STEWIE_OFFLINE=1
 T="${TMP}/t1.jsonl"; log "${T}" "p:no, that is wrong" "b:approved.py"
 

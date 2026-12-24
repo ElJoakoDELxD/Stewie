@@ -11,7 +11,7 @@ from pathlib import Path
 SMALL, LARGE = "claude-haiku-5-5", "claude-sonnet-5-6"
 START, LIMIT, CALL = time.monotonic(), 9, 5
 MOST = 4
-PIECE, PAST, OUTPUT = 9000, 4000, 900
+PIECE, PAST, SAID, OUTPUT = 9000, 4000, 6000, 900
 WORD = re.compile(r"\w{5,}")
 ASK = {
     "claim": "It is real only if the agent gives the claim to the person as a fact of this work and nothing in the piece backs "
@@ -104,39 +104,42 @@ def ready():
     return os.environ.get("STEWIE_OFFLINE") != "1" and shutil.which("claude") is not None
 
 
-def ask(model, item, root, note=""):
+def ask(model, item, root, folder):
     left = min(CALL, LIMIT - (time.monotonic() - START))
     if left < 1:
         return None
-    prompt = "# The past, compressed\n\n%s\n\n# The piece, raw\n\n%s\n\n# The alarm\n\n%s\n%s" % (
-        past(item["history"], item["piece"]), item["piece"], item["note"], note)
+    prompt = "# The past, compressed\n\n%s\n\n# The piece, raw\n\n%s\n\n# The alarm\n\n%s\n" % (
+        past(item["history"], item["piece"]), item["piece"], item["note"])
     try:
-        done = subprocess.run(
-            ["claude", "-p", "--model", model, "--effort", "low", "--restricted", "--tools", "", "--strict-mcp-config",
-             "--disable-slash-commands", "--no-session-persistence", "--output-format", "json",
-             "--system-prompt", SYSTEM % (ASK[item["kind"]], rules(root))],
-            input=prompt, capture_output=True, text=True, timeout=left, cwd=tempfile.gettempdir(),
-            env=dict(os.environ, STEWIE_REVIEWER="1", DISABLE_PROMPT_CACHING="1"))
+        with tempfile.NamedTemporaryFile("w", dir=folder, prefix="rules-", encoding="utf-8") as system:
+            system.write(SYSTEM % (ASK[item["kind"]], rules(root)))
+            system.flush()
+            done = subprocess.run(
+                ["claude", "-p", "--model", model, "--effort", "low", "--restricted", "--tools", "", "--disallowedTools", "*",
+                 "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence", "--output-format", "json",
+                 "--system-prompt-file", system.name],
+                input=prompt, capture_output=True, text=True, timeout=left, cwd=folder,
+                env=dict(os.environ, STEWIE_REVIEWER="1", DISABLE_PROMPT_CACHING="1", CLAUDE_CODE_DISABLE_ARTIFACT="1",
+                         CLAUDE_CODE_DISABLE_CLAUDE_MDS="1"))
         reply = json.loads(done.stdout)
         verdict = json.loads(re.search(r"\{.*\}", reply["result"], re.S).group(0))
         if reply.get("is_error") or not isinstance(verdict["real"], bool):
             return None
         item["asked"].append(dict(kind=item["kind"], model=model, real=verdict["real"],
                                   usd=float(reply.get("total_cost_usd") or 0), chars=len(prompt)))
-        return verdict["real"], " ".join(str(verdict.get("why") or "").split())[:200]
+        return verdict["real"]
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):
         return None
 
 
-def judge(item, root):
+def judge(item, root, folder):
     item["asked"] = []
-    unheard = None if item["kind"] in SILENT else item["note"]
-    verdict = ask(SMALL, item, root)
-    if verdict and verdict[0] and item["kind"] in JUDGED:
-        verdict = ask(LARGE, item, root, "\nA smaller model says that it is real: \"%s\". Judge for yourself.\n" % verdict[1])
-    if verdict is None:
-        return unheard
-    return "%s (%s)" % (item["note"], verdict[1]) if verdict[0] else None
+    real = ask(SMALL, item, root, folder)
+    if real and item["kind"] in JUDGED:
+        real = ask(LARGE, item, root, folder)
+    if real is None:
+        real = item["kind"] not in SILENT
+    return item["note"] if real else None
 
 
 def log(folder, items):
@@ -153,6 +156,6 @@ def review(items, root, folder):
         return [i["note"] for i in items if i["kind"] not in SILENT]
     items = sorted(items, key=lambda i: RANK.index(i["kind"]))[:MOST]
     with ThreadPoolExecutor(MOST) as pool:
-        found = list(pool.map(lambda i: judge(i, root), items))
+        found = list(pool.map(lambda i: judge(i, root, folder), items))
     log(Path(folder), items)
     return [f for f in found if f]
