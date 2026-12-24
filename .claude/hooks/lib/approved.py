@@ -168,6 +168,7 @@ ORIGIN = re.compile(r"(?:https://(?:[^@/\s]+@)?github\.com/|git@github\.com:|ssh
                     r"|https?://(?:[^@/\s]+@)?(?:127\.0\.0\.1|localhost)(?::[0-9]+)?/git/)([^/\s]+)/([^/\s]+?)(?:\.git)?/?")
 HEX40 = re.compile(r"[0-9a-f]{40}")
 REVIEWER = "malicious-code-review"
+HANDBACK = re.compile(r"\s*This agent's report was delivered to you as a message from \"([0-9a-z]{6,64})\" \(its SubagentHandback call\)")
 GREEN = {"success", "neutral", "skipped"}
 REQUIRED = ("check",)
 CONDITIONAL = ("mutation", (".claude/hooks/", ".claude/settings.json", ".github/workflows/mutation.yml", "tools/", "tests/",
@@ -625,6 +626,28 @@ def text_of(content):
     return ""
 
 
+def last_word(text):
+    lines = [x.strip(" *`\t") for x in text.splitlines() if x.strip(" *`\t")]
+    return lines[-1] if lines else ""
+
+
+def handed_back(path, agent):
+    words = []
+    try:
+        with open(os.path.join(os.path.splitext(path)[0], "subagents", "agent-%s.jsonl" % agent), "rb") as f:
+            for raw in f:
+                if b"SubagentHandback" not in raw:
+                    continue
+                e = json.loads(raw)
+                content = (e.get("message") or {}).get("content") if isinstance(e, dict) and e.get("type") == "assistant" else None
+                for b in content if isinstance(content, list) else []:
+                    if isinstance(b, dict) and b.get("type") == "tool_use" and b.get("name") == "SubagentHandback":
+                        words.append(last_word(str((b.get("input") or {}).get("message", ""))))
+    except (OSError, ValueError, AttributeError):
+        return "SUSPICIOUS"
+    return "CLEAN" if words and set(words) == {"CLEAN"} else "SUSPICIOUS"
+
+
 def reviewed(path, sha):
     ids, verdicts = set(), []
     try:
@@ -654,8 +677,9 @@ def reviewed(path, sha):
                 content = (e.get("message") or {}).get("content") if isinstance(e, dict) and e.get("type") == "user" else None
                 for b in content if isinstance(content, list) else []:
                     if isinstance(b, dict) and b.get("type") == "tool_result" and b.get("tool_use_id") in ids:
-                        last = [x.strip(" *`\t") for x in text_of(b.get("content")).splitlines() if x.strip(" *`\t")]
-                        verdicts.append(last[-1] if last else "")
+                        text = text_of(b.get("content"))
+                        note = HANDBACK.match(text)
+                        verdicts.append(handed_back(path, note.group(1)) if note else last_word(text))
     except OSError:
         return False
     return "CLEAN" in verdicts and not {"MISMATCH", "SUSPICIOUS", "MALICIOUS"} & set(verdicts)
