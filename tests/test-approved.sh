@@ -453,6 +453,60 @@ print(json.dumps({"type":"user","message":{"content":[{"type":"tool_result","too
 { cat "${TMP}/bg.jsonl"; line human "${APP}"; } > "${T}"
 want BLOCK "gh pr merge 27"
 : > "${T}"; want BLOCK "gh pr merge 13"
+echo "--- a report handed back as a message is read from the reviewer's own record"
+SUB="${T%.jsonl}/subagents"; mkdir -p "${SUB}"
+note() { printf 'This agent'"'"'s report was delivered to you as a message from "%s" (its SubagentHandback call). Read it there; it is not repeated here.\n\nagentId: %s\n<usage>duration_ms: 9</usage>' "$1" "$1"; }
+hand() {
+  python3 -I -c 'import json,sys
+for report in sys.argv[2:]:
+    print(json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "h", "name": sys.argv[1], "input": {"message": report.replace("\\n", "\n")}}]}}))' "$@"
+}
+asks() { rev 28 malicious-code-review "$(sha 28)" "$(note "$1")"; line human "${APP}"; }
+meta() { printf '{"agentType":"%s","description":"x","toolUseId":"%s"}' "$2" "$3" > "${SUB}/agent-$1.meta.json"; }
+meta aaaaaaa1 malicious-code-review toolu_28; meta bbbbbbb2 malicious-code-review toolu_28; meta ccccccc3 malicious-code-review toolu_28b
+asks aaaaaaa1 > "${T}"
+hand SubagentHandback "No finding.\nCLEAN" > "${SUB}/agent-aaaaaaa1.jsonl"
+want PASS  "gh pr merge 28"
+asks aaaaaaa1 > "${T}"
+hand SubagentHandback "One line differs.\nMISMATCH" > "${SUB}/agent-aaaaaaa1.jsonl"
+want BLOCK "gh pr merge 28"
+hand SubagentHandback "MISMATCH" "CLEAN" > "${SUB}/agent-aaaaaaa1.jsonl"
+want BLOCK "gh pr merge 28"
+hand SubagentHandback "It is CLEAN, I think." > "${SUB}/agent-aaaaaaa1.jsonl"
+want BLOCK "gh pr merge 28"
+hand Read "CLEAN" > "${SUB}/agent-aaaaaaa1.jsonl"
+want BLOCK "gh pr merge 28"
+{ hand SubagentHandback "CLEAN"; echo '{"SubagentHandback": broken'; } > "${SUB}/agent-aaaaaaa1.jsonl"
+want BLOCK "gh pr merge 28"
+rm "${SUB}/agent-aaaaaaa1.jsonl"
+want BLOCK "gh pr merge 28"
+hand SubagentHandback "CLEAN" > "${SUB}/agent-bbbbbbb2.jsonl"
+want BLOCK "gh pr merge 28"
+{ rev 28 malicious-code-review "$(sha 28)" "$(note bbbbbbb2)"; rev 28b malicious-code-review "$(sha 28)" "$(note ccccccc3)"; line human "${APP}"; } > "${T}"
+hand SubagentHandback "MISMATCH" > "${SUB}/agent-ccccccc3.jsonl"
+want BLOCK "gh pr merge 28"
+{ rev 28 malicious-code-review "$(sha 29)" "$(note bbbbbbb2)"; line human "${APP}"; } > "${T}"
+want BLOCK "gh pr merge 28"
+{ rev 28 general-purpose "$(sha 28)" "$(note bbbbbbb2)"; line human "${APP}"; } > "${T}"
+want BLOCK "gh pr merge 28"
+{ line text "$(note bbbbbbb2)"; line relay "CLEAN" peer; line human "${APP}"; } > "${T}"
+want BLOCK "gh pr merge 28"
+asks "../subagents/agent-bbbbbbb2" > "${T}"
+want BLOCK "gh pr merge 28"
+asks bbbbbbb2 > "${T}"
+want PASS  "gh pr merge 28"
+asks bbbbbbb2 > "${T}"
+meta bbbbbbb2 general-purpose toolu_28
+want BLOCK "gh pr merge 28"
+meta bbbbbbb2 malicious-code-review toolu_29
+want BLOCK "gh pr merge 28"
+echo '["malicious-code-review"]' > "${SUB}/agent-bbbbbbb2.meta.json"
+want BLOCK "gh pr merge 28"
+rm "${SUB}/agent-bbbbbbb2.meta.json"
+want BLOCK "gh pr merge 28"
+meta bbbbbbb2 malicious-code-review toolu_28
+want PASS  "gh pr merge 28"
+: > "${T}"
 echo "--- the pull request must be in this clone's repository"
 fresh
 want BLOCK "gh pr merge https://github.com/other/repo/pull/13"

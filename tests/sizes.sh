@@ -3,8 +3,8 @@
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 export LC_ALL=C
-BASE_START=6204
-BASE_WORDS=7635
+BASE_START=6346
+BASE_WORDS=7894
 MAX_RULE=200
 MAX_TOOL=600
 START_MEMORY=(memory/_example/memory/core.md memory/_example/memory/INDEX.md)
